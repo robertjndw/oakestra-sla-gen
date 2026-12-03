@@ -1,19 +1,25 @@
 import {
   Background,
+  BackgroundVariant,
   BaseEdge,
-  Controls,
   EdgeLabelRenderer,
   getBezierPath,
   getSimpleBezierPath,
   Handle,
   MarkerType,
+  Panel,
   Position,
   ReactFlow,
+  useReactFlow,
+  useViewport,
 } from "@xyflow/react";
-import type { Edge as FlowEdge, EdgeProps, Node as FlowNode, NodeProps } from "@xyflow/react";
-import { createContext, useContext, useMemo, useState, type ComponentProps } from "react";
+import type { Edge as FlowEdge, EdgeProps, FitViewOptions, Node as FlowNode, NodeProps } from "@xyflow/react";
+import { MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react";
+import { createContext, useContext, useMemo, useState, type ComponentProps, type ReactElement } from "react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { plural } from "@/lib/format";
 import { parsePorts, serviceName, shortImage } from "@/lib/sla";
 import type { ServiceLink } from "@/lib/sla";
@@ -192,7 +198,105 @@ function ServiceEdge(props: EdgeProps) {
   );
 }
 
-const FIT_PAD = { top: 8, bottom: 44, side: 12 };
+// Room for the zoom bar in the bottom-left corner (15px panel margin + 42px bar) and a bit of air.
+const FIT_PAD = { top: 8, bottom: 64, side: 12 };
+const FIT_VIEW_OPTIONS: FitViewOptions = {
+  padding: {
+    top: `${FIT_PAD.top}px`,
+    bottom: `${FIT_PAD.bottom}px`,
+    left: `${FIT_PAD.side}px`,
+    right: `${FIT_PAD.side}px`,
+  },
+  maxZoom: 1,
+};
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 1.5;
+const ZOOM_STEP = 1.25;
+const DOT_GAP = 28;
+const DOT_COLOR = "color-mix(in oklab, var(--muted-foreground) 20%, transparent)";
+
+// Same grid as the openai-api addon's placement canvas.
+function DotGrid() {
+  const { zoom } = useViewport();
+  // React Flow scales gap and dot size with the zoom, which turns the grid into grey mush when
+  // zoomed out. Keep the dots at 2px and drop every other one once they get too close.
+  let gap = DOT_GAP * zoom;
+  while (gap < DOT_GAP * 0.75) gap *= 2;
+  return (
+    <Background
+      variant={BackgroundVariant.Dots}
+      gap={gap / zoom}
+      size={2 / zoom}
+      color={DOT_COLOR}
+      bgColor="var(--background)"
+    />
+  );
+}
+
+function Hint({ label, children }: { label: string; children: ReactElement }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="top" sideOffset={6}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function ZoomBar() {
+  const { zoomTo, fitView } = useReactFlow();
+  const { zoom } = useViewport();
+  const percent = Math.round(zoom * 100);
+  return (
+    <Panel
+      position="bottom-left"
+      role="toolbar"
+      aria-label="Zoom"
+      className="slagen:flex slagen:items-center slagen:gap-0.5 slagen:rounded-xl slagen:border slagen:bg-card slagen:p-1 slagen:shadow-lg"
+    >
+      <Hint label="Zoom out">
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Zoom out"
+          disabled={zoom <= MIN_ZOOM}
+          onClick={() => zoomTo(Math.max(zoom / ZOOM_STEP, MIN_ZOOM))}
+        >
+          <MinusIcon aria-hidden />
+        </Button>
+      </Hint>
+      <Hint label="Reset to 100%">
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={`Zoom ${percent}%, reset to 100%`}
+          className="slagen:w-12 slagen:px-0 slagen:text-xs slagen:tabular-nums"
+          onClick={() => zoomTo(1)}
+        >
+          {percent}%
+        </Button>
+      </Hint>
+      <Hint label="Zoom in">
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Zoom in"
+          disabled={zoom >= MAX_ZOOM}
+          onClick={() => zoomTo(Math.min(zoom * ZOOM_STEP, MAX_ZOOM))}
+        >
+          <PlusIcon aria-hidden />
+        </Button>
+      </Hint>
+      <div aria-hidden className="slagen:mx-0.5 slagen:h-5 slagen:w-px slagen:bg-border" />
+      <Hint label="Fit to screen">
+        <Button size="icon-sm" variant="ghost" aria-label="Fit to screen" onClick={() => fitView(FIT_VIEW_OPTIONS)}>
+          <MaximizeIcon aria-hidden />
+        </Button>
+      </Hint>
+    </Panel>
+  );
+}
 
 const nodeTypes = { service: ServiceNode, outside: OutsideNode };
 const edgeTypes = { link: ServiceEdge, port: ServiceEdge };
@@ -318,9 +422,8 @@ export function ServiceMap({ list, links, marks }: Props) {
     [edges, lit],
   );
 
-  // The controls are a horizontal strip in the bottom-left corner, so fitView keeps a band free
-  // below the nodes for them instead of the box needing slack all around. layout.height already
-  // contains the layout's own padding.
+  // fitView keeps a band free below the nodes for the zoom bar instead of the box needing slack
+  // all around. layout.height already contains the layout's own padding.
   const height = Math.min(340, Math.max(150, layout.height + FIT_PAD.top + FIT_PAD.bottom));
 
   return (
@@ -335,7 +438,6 @@ export function ServiceMap({ list, links, marks }: Props) {
       <ActiveNodeContext value={activeNode}>
         <ReactFlow
           fitView
-          panOnDrag={false}
           zoomOnDoubleClick={false}
           key={structure}
           nodes={nodes}
@@ -350,28 +452,15 @@ export function ServiceMap({ list, links, marks }: Props) {
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={false}
-          panOnScroll={false}
-          zoomOnScroll={false}
-          // Let the wheel keep scrolling the pane; zoom stays on the controls and pinch.
-          preventScrolling={false}
-          minZoom={0.3}
-          fitViewOptions={{
-            padding: {
-              top: `${FIT_PAD.top}px`,
-              bottom: `${FIT_PAD.bottom}px`,
-              left: `${FIT_PAD.side}px`,
-              right: `${FIT_PAD.side}px`,
-            },
-            maxZoom: 1,
-          }}
+          // Same as the openai-api canvas: wheel pans, cmd/ctrl + wheel or pinch zooms. The page
+          // won't scroll while the pointer is over the map.
+          panOnScroll
+          minZoom={MIN_ZOOM}
+          maxZoom={MAX_ZOOM}
+          fitViewOptions={FIT_VIEW_OPTIONS}
         >
-          {/* The default dot grid is texture that doesn't tell anyone anything. */}
-          <Background bgColor="var(--sidebar)" color="transparent" />
-          <Controls
-            showInteractive={false}
-            orientation="horizontal"
-            className="slagen:gap-px slagen:overflow-hidden slagen:rounded-md slagen:border slagen:bg-card slagen:p-0.5 slagen:shadow-none! slagen:[&>button]:rounded-md slagen:[&>button]:border-none! slagen:[&>button]:bg-transparent! slagen:[&>button]:hover:bg-secondary!"
-          />
+          <DotGrid />
+          <ZoomBar />
         </ReactFlow>
       </ActiveNodeContext>
     </div>
