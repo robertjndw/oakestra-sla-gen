@@ -15,7 +15,7 @@ from .oakestra_schema import sla_schema
 NAME_PATTERN = re.compile(models.NAME_PATTERN)
 ENV_PATTERN = re.compile(models.ENV_PATTERN)
 RR_IP_PATTERN = re.compile(models.RR_IP_PATTERN)
-PORT_MAPPING_PATTERN = re.compile(r"^(\d{1,5}):(\d{1,5})(/(tcp|udp))?$")
+PORT_MAPPING_PATTERN = re.compile(models.PORT_MAPPING_PATTERN)
 
 
 def _format_path(path) -> str:

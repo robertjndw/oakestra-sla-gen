@@ -1,6 +1,6 @@
 import { useCallback, useReducer, useRef } from "react";
 import { deleteSession, runTurn } from "@/lib/api";
-import type { ApiResult, SessionResult } from "@/lib/api";
+import type { SessionResult } from "@/lib/api";
 import type { QuestionAnswer } from "@/lib/answers";
 import { DEFAULT_SETTINGS } from "@/lib/constants";
 import { describeChanges, diffSlas, firstDraftLine, slaText } from "@/lib/sla";
@@ -103,8 +103,6 @@ export interface SessionState {
   nextId: number;
 }
 
-export type ApiResponse = ApiResult<SessionResult["body"]>;
-
 export type SessionAction =
   | {
       type: "turn-start";
@@ -119,7 +117,7 @@ export type SessionAction =
   | {
       type: "response";
       token: number;
-      res: ApiResponse;
+      res: SessionResult;
       first: boolean;
       message: string;
       file: InputFile | null;
@@ -560,12 +558,6 @@ export function useSessionController(
     [run],
   );
 
-  const newSession = useCallback(() => {
-    const token = ++tokenRef.current;
-    if (sessionId) void deleteSession(sessionId);
-    dispatch(seed ? { type: "open-history", token, title: seed.title, sla: seed.sla } : { type: "new-session", token });
-  }, [sessionId, seed]);
-
   const openFromHistory = useCallback(
     (entry: { title: string; sla: string }) => {
       const token = ++tokenRef.current;
@@ -574,6 +566,13 @@ export function useSessionController(
     },
     [sessionId],
   );
+
+  const newSession = useCallback(() => {
+    if (seed) return openFromHistory(seed);
+    const token = ++tokenRef.current;
+    if (sessionId) void deleteSession(sessionId);
+    dispatch({ type: "new-session", token });
+  }, [sessionId, seed, openFromHistory]);
 
   return {
     state,

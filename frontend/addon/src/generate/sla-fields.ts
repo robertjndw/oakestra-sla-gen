@@ -1,3 +1,4 @@
+import { isRecord } from "@/lib/storage";
 import type { Service } from "../types";
 
 /**
@@ -80,6 +81,11 @@ function isEmpty(value: unknown): boolean {
   return false;
 }
 
+/** Only the SLA fields of a service, nothing else it carries. */
+function pickSlaFields(service: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(SLA_SERVICE_FIELDS.map((field) => [field, service[field]]));
+}
+
 function compact(fields: Record<string, unknown>): SlaServiceFields {
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => !isEmpty(value))) as SlaServiceFields;
 }
@@ -90,8 +96,7 @@ export function serviceToSlaFields(service: Service): SlaServiceFields {
   // through, just untyped.
   const raw = service as Record<string, unknown>;
   const addresses = (raw.addresses ?? {}) as Record<string, unknown>;
-  const picked: Record<string, unknown> = {};
-  for (const field of SLA_SERVICE_FIELDS) picked[field] = raw[field];
+  const picked = pickSlaFields(raw);
 
   // Older backends only filled `image`, and some still report the round-robin IP at the top.
   picked.code = service.code ?? service.image;
@@ -107,8 +112,7 @@ export function serviceToSlaFields(service: Service): SlaServiceFields {
 
 /** Same as serviceToSlaFields, for a service that already is an SLA entry (from the model). */
 export function slaEntryFields(service: Record<string, unknown>): SlaServiceFields {
-  const picked: Record<string, unknown> = {};
-  for (const field of SLA_SERVICE_FIELDS) picked[field] = service[field];
+  const picked = pickSlaFields(service);
   if (picked.port !== undefined && picked.port !== null) picked.port = String(picked.port);
   return compact(picked);
 }
@@ -138,9 +142,6 @@ const GENERATED_FIELDS: ReadonlySet<SlaServiceField> = new Set([
  */
 const RESOURCE_DEFAULTS: Partial<Record<SlaServiceField, number>> = { vcpus: 1, vgpus: 0, memory: 100, storage: 0 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 /**
  * What a generated SLA can say about a service, reduced so that two spellings of the same thing
  * compare equal. Only for comparing: the result is not a valid SLA entry.
@@ -163,13 +164,4 @@ export function comparableFields(fields: SlaServiceFields): SlaServiceFields {
         .map((constraint) => compact({ node: constraint.node, cluster: constraint.cluster }))
     : undefined;
   return compact(out);
-}
-
-/** JSON with sorted keys, so two objects with the same content compare equal as strings. */
-export function stableJson(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
-      : v,
-  );
 }

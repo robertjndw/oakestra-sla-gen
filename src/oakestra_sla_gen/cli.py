@@ -6,23 +6,27 @@ import json
 import os
 import pathlib
 import sys
+from typing import TYPE_CHECKING
 
 from .compose import ComposeError, compose_message
-from .existing_sla import ExistingSLAError, existing_sla_message, resolve_customer_id
-from .generator import (
+from .defaults import (
+    DEFAULT_API_KEY,
+    DEFAULT_BASE_URL,
+    DEFAULT_MAX_RETRIES,
     DEFAULT_METHOD,
     DEFAULT_MODEL,
     DEFAULT_REASONING_EFFORT,
     DEFAULT_TIMEOUT_SECONDS,
     OUTPUT_METHODS,
-    SLAGenerationError,
-    SLASession,
-    build_llm,
-    build_structured_llm,
-    format_question,
 )
+from .existing_sla import ExistingSLAError, existing_sla_message, resolve_customer_id
 from .models import Clarification
 from .validation import iter_microservices, validate_sla
+
+# The generator pulls in LangChain and the OpenAI client, most of the CLI's startup time, so
+# the commands that need it import it themselves and `validate` stays quick.
+if TYPE_CHECKING:
+    from .generator import SLASession
 
 
 def _positive_seconds(value: str) -> float:
@@ -34,11 +38,9 @@ def _positive_seconds(value: str) -> float:
 
 
 def _add_llm_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--base-url", default=os.environ.get("OPENAI_BASE_URL", "http://127.0.0.1:1234/v1")
-    )
+    parser.add_argument("--base-url", default=os.environ.get("OPENAI_BASE_URL", DEFAULT_BASE_URL))
     parser.add_argument("--model", default=os.environ.get("OAKESTRA_SLA_MODEL", DEFAULT_MODEL))
-    parser.add_argument("--api-key", default=os.environ.get("OPENAI_API_KEY", "lm-studio"))
+    parser.add_argument("--api-key", default=os.environ.get("OPENAI_API_KEY", DEFAULT_API_KEY))
     parser.add_argument(
         "--reasoning-effort",
         choices=["low", "medium", "high"],
@@ -72,6 +74,8 @@ def _parse_llm_args(parser: argparse.ArgumentParser, argv: list[str]) -> argpars
 
 
 def _llm_from_args(args: argparse.Namespace):
+    from .generator import build_llm
+
     return build_llm(
         base_url=args.base_url,
         model=args.model,
@@ -119,6 +123,8 @@ def _print_draft_summary(sla: dict | None) -> None:
 
 
 def _print_questions(questions: list[Clarification]) -> None:
+    from .generator import format_question
+
     for i, question in enumerate(questions, 1):
         print(f"{i}. {format_question(question)}", file=sys.stderr)
 
@@ -133,7 +139,7 @@ def _working() -> None:
     print("working on the draft...", file=sys.stderr, flush=True)
 
 
-def _run_interactive(session: SLASession, description: str):
+def _run_interactive(session: "SLASession", description: str):
     _working()
     draft = session.start(description)
     while True:
@@ -180,7 +186,7 @@ def _generate_command(argv: list[str]) -> int:
     )
     parser.add_argument("-o", "--output", help="Write the verified SLA here instead of stdout.")
     _add_llm_arguments(parser)
-    parser.add_argument("--max-retries", type=int, default=3)
+    parser.add_argument("--max-retries", type=int, default=DEFAULT_MAX_RETRIES)
     parser.add_argument(
         "--customer-id",
         help="Customer ID for the SLA. Defaults to the --sla file's own, or Admin.",
@@ -217,6 +223,8 @@ def _generate_command(argv: list[str]) -> int:
         description = text
     else:
         parser.error("provide a description, -f FILE, or pipe one in on stdin")
+
+    from .generator import SLAGenerationError, SLASession
 
     interactive = not args.no_interactive and sys.stdin.isatty() and sys.stderr.isatty()
 
@@ -305,6 +313,7 @@ def _serve_command(argv: list[str]) -> int:
     try:
         import uvicorn
 
+        from .generator import build_structured_llm
         from .server import create_app
     except ImportError as error:
         print(

@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .generator import Draft, SLAGenerationError, SLASession
-from .server import GenerateRequest, GenerationFailure
+from .server import GenerateRequest, GenerationFailure, llm_error_body
 
 logger = logging.getLogger(__name__)
 
@@ -90,19 +90,13 @@ def _execute_turn(
     except SLAGenerationError as error:
         # The session itself is still usable - `SLASession._turn` only commits to
         # `messages`/`user_texts`/`draft` on success - so the caller can answer and try again.
-        failure = GenerationFailure(
-            detail="could not produce a valid SLA",
-            errors=error.errors,
-            last_candidate=error.last_candidate,
-        )
-        return 422, failure.model_dump() | {
+        return 422, GenerationFailure.from_error(error).model_dump() | {
             "attempts": turn.attempts,
             "session_id": session_id,
         }
     except openai.APIError as error:
-        # Same shape as the app-wide handler in server.py, which can't see errors raised in a
-        # background thread.
-        return 502, {"detail": f"LLM server error: {error}"}
+        # The app-wide handler in server.py can't see errors raised in a background thread.
+        return 502, llm_error_body(error)
     except Exception:
         logger.exception("playground turn failed")
         return 500, {"detail": "internal error"}
@@ -119,7 +113,7 @@ def add_playground(
     structured_llm_factory: Callable[[str | None], Any],
     *,
     model: str | None = None,
-    run_in_background: Callable[[Callable[[], None]], Any] | None = None,
+    run_in_background: Callable[[Callable[[], Any]], Any] | None = None,
 ) -> None:
     """Register the playground routes on `app`.
 
@@ -250,11 +244,8 @@ def add_playground(
             status, body = work()
             return body if status == 200 else JSONResponse(status_code=status, content=body)
 
-        def job() -> None:
-            work()
-
         try:
-            run_in_background(job)
+            run_in_background(work)
         except BaseException:
             # The worker never started, so nothing else will release the lock or finish the
             # turn, which would otherwise sit in the store as running until evicted.

@@ -9,14 +9,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from .compose import MAX_COMPOSE_CHARS, compose_message
+from .defaults import DEFAULT_MAX_RETRIES, DEFAULT_METHOD, OutputMethod
 from .existing_sla import MAX_SLA_CHARS, existing_sla_message, resolve_customer_id
-from .generator import (
-    DEFAULT_METHOD,
-    NeedsClarification,
-    OutputMethod,
-    SLAGenerationError,
-    generate_sla,
-)
+from .generator import NeedsClarification, SLAGenerationError, generate_sla
 from .validation import validate_sla
 
 
@@ -32,7 +27,7 @@ class GenerateRequest(BaseModel):
     # None (or blank) means "not chosen": an uploaded SLA's own customerID is kept then.
     customer_id: str | None = None
     # Capped so a single request can't keep a worker busy with an LLM for minutes.
-    max_retries: int = Field(default=3, ge=1, le=10)
+    max_retries: int = Field(default=DEFAULT_MAX_RETRIES, ge=1, le=10)
     _message: str = PrivateAttr()
     _customer_id: str = PrivateAttr()
 
@@ -67,6 +62,19 @@ class GenerationFailure(BaseModel):
     detail: str
     errors: list[str]
     last_candidate: dict[str, Any] | None
+
+    @classmethod
+    def from_error(cls, error: SLAGenerationError) -> "GenerationFailure":
+        return cls(
+            detail="could not produce a valid SLA",
+            errors=error.errors,
+            last_candidate=error.last_candidate,
+        )
+
+
+def llm_error_body(error: openai.APIError) -> dict[str, str]:
+    """The 502 body for an error from the LLM server."""
+    return {"detail": f"LLM server error: {error}"}
 
 
 class ClarificationNeeded(BaseModel):
@@ -107,7 +115,7 @@ def create_app(
 
     @app.exception_handler(openai.APIError)
     def llm_error(_request: Request, error: openai.APIError) -> JSONResponse:
-        return JSONResponse(status_code=502, content={"detail": f"LLM server error: {error}"})
+        return JSONResponse(status_code=502, content=llm_error_body(error))
 
     # Don't make these `async def`. generate_sla blocks while waiting on the LLM, and
     # FastAPI only moves plain `def` endpoints off the event loop into a thread pool.
@@ -130,11 +138,7 @@ def create_app(
                 max_retries=request.max_retries,
             )
         except SLAGenerationError as error:
-            failure = GenerationFailure(
-                detail="could not produce a valid SLA",
-                errors=error.errors,
-                last_candidate=error.last_candidate,
-            )
+            failure = GenerationFailure.from_error(error)
             return JSONResponse(status_code=422, content=failure.model_dump())
         except NeedsClarification as error:
             failure = ClarificationNeeded(

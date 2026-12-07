@@ -1,5 +1,14 @@
 import type { Application, SlaMicroservice, SlaV2 } from "../types";
 
+/** The SLA entry of a deployed application, without its services. */
+export function applicationHeader(application: Application) {
+  return {
+    application_name: application.application_name,
+    application_namespace: application.application_namespace,
+    ...(application.application_desc ? { application_desc: application.application_desc } : {}),
+  };
+}
+
 /**
  * The body for `POST /service/`, mirroring the shell's buildSla: the services go into the
  * existing application, named by its id. Whatever name or namespace the model gave the
@@ -12,9 +21,7 @@ export function buildServiceSla(application: Application, services: readonly Sla
     applications: [
       {
         applicationID: application._id,
-        application_name: application.application_name,
-        application_namespace: application.application_namespace,
-        ...(application.application_desc ? { application_desc: application.application_desc } : {}),
+        ...applicationHeader(application),
         // The backend rejects a non-empty microserviceID on create.
         microservices: services.map(({ microserviceID: _ignored, ...rest }) => rest),
       },

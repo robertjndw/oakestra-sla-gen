@@ -1,4 +1,4 @@
-import { fieldLabel } from "./sla";
+import { fieldLabel, OAKESTRA_NAME } from "./sla";
 import type { SlaMicroservice } from "./types";
 
 /** The rows of a service card a question can point at, named after their first SLA key. */
@@ -49,7 +49,7 @@ export function parseFieldRef(raw: unknown): FieldRef | null {
   if (typeof raw !== "string") return null;
   const [service, rawKey = ""] = raw.trim().split(".");
   // Oakestra's name rule; "flask memory" is a topic, not a reference.
-  if (!/^[A-Za-z0-9]{1,32}$/.test(service)) return null;
+  if (!OAKESTRA_NAME.test(service)) return null;
   const lower = rawKey.trim().toLowerCase();
   // hasOwn, because the model's text must not resolve to "constructor" and friends.
   const key = Object.hasOwn(KEY_ALIASES, lower) ? KEY_ALIASES[lower] : Object.hasOwn(ROW_FOR_KEY, lower) ? lower : null;

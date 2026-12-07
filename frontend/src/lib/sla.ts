@@ -47,6 +47,9 @@ export interface ServiceLink {
   label: string;
 }
 
+/** Oakestra's rule for application and service names and namespaces. */
+export const OAKESTRA_NAME = /^[a-zA-Z0-9]{1,32}$/;
+
 /** The editor text of an SLA. Drafts are compared as text, so everything that writes one goes through here. */
 export const slaText = (sla: Sla): string => JSON.stringify(sla, null, 2);
 
@@ -103,13 +106,22 @@ export function services(sla: Sla | null | undefined): ServiceEntry[] {
   return out;
 }
 
+/** JSON with sorted keys, so two objects with the same content compare equal as strings. */
+export function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
+}
+
 export function diffSlas(before: Sla | null | undefined, after: Sla | null | undefined): SlaDiff {
   const a: Record<string, SlaMicroservice> = {};
   const b: Record<string, SlaMicroservice> = {};
   for (const s of services(before)) a[s.key] = s.ms;
   for (const s of services(after)) b[s.key] = s.ms;
   const result: SlaDiff = { added: [], removed: [], changed: {} };
-  const norm = (v: unknown) => JSON.stringify(v === undefined ? null : v);
+  const norm = (v: unknown) => stableJson(v === undefined ? null : v);
   for (const key of Object.keys(b)) {
     if (!(key in a)) {
       result.added.push(key);

@@ -6,11 +6,11 @@ import {
   selectActiveForm,
   sessionReducer,
   useSessionController,
-  type ApiResponse,
   type Round,
   type SessionAction,
   type SessionState,
 } from "./use-session";
+import type { SessionResult } from "@/lib/api";
 import { TURN_POLL_INTERVAL_MS } from "@/lib/constants";
 import type { Attempt, Sla } from "@/lib/types";
 
@@ -33,7 +33,7 @@ const start = (
   now: 0,
 });
 
-const respond = (token: number, res: ApiResponse, first = true, message = "hi"): SessionAction => ({
+const respond = (token: number, res: SessionResult, first = true, message = "hi"): SessionAction => ({
   type: "response",
   token,
   res,
@@ -42,7 +42,7 @@ const respond = (token: number, res: ApiResponse, first = true, message = "hi"):
   file: null,
 });
 
-const ok = (sla: Sla | null, questions = [] as { topic: string; question: string; assumption: string | null }[]): ApiResponse => ({
+const ok = (sla: Sla | null, questions = [] as { topic: string; question: string; assumption: string | null }[]): SessionResult => ({
   status: 200,
   body: { session_id: "s1", sla, questions, attempts: [{ attempt: 1, errors: [] }] },
 });
@@ -120,7 +120,7 @@ describe("request token", () => {
 });
 
 describe("status branches", () => {
-  const fail = (status: number, body: ApiResponse["body"] = {}, first = true) =>
+  const fail = (status: number, body: SessionResult["body"] = {}, first = true) =>
     respond(1, { status, body }, first);
   const last = (s: SessionState) => s.rounds.at(-1)!;
 
@@ -155,7 +155,7 @@ describe("status branches", () => {
   describe("a failed reply to open questions", () => {
     const q = [{ topic: "t", question: "?", assumption: "x" }];
     const answered = { answers: [], keepAll: false };
-    const replyFails = (res: ApiResponse, userText: string | null) =>
+    const replyFails = (res: SessionResult, userText: string | null) =>
       run(
         initialState(),
         start(1),
@@ -168,7 +168,7 @@ describe("status branches", () => {
       ["422 with errors", { status: 422, body: { detail: "x", errors: ["e"], last_candidate: null, attempts: [], session_id: "s1" } }],
       ["502", { status: 502, body: { detail: "down" } }],
       ["network error", { status: 0, body: { detail: "offline" } }],
-    ] as [string, ApiResponse][])("reopens the list after %s", (_, res) => {
+    ] as [string, SessionResult][])("reopens the list after %s", (_, res) => {
       const s = replyFails(res, null);
       expect(selectActiveForm(s)?.questions).toEqual(q);
       expect(s.restoredInput).toBeNull();

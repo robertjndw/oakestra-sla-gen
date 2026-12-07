@@ -29,8 +29,11 @@ ENV_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]*=.*$"
 # Oakestra's service IP range; any 10.30.X.Y the user picks is load-balanced
 # round-robin across the service's instances. The groups are for validation.py's octet check.
 RR_IP_PATTERN = r"^10\.30\.(\d{1,3})\.(\d{1,3})$"
-# host:container[/tcp|udp], multiple mappings separated by ';', e.g. "80:80;443:443/tcp"
-PORT_PATTERN = r"^\d{1,5}:\d{1,5}(/(tcp|udp))?(;\d{1,5}:\d{1,5}(/(tcp|udp))?)*$"
+# host:container[/tcp|udp], multiple mappings separated by ';', e.g. "80:80;443:443/tcp". The
+# groups are for validation.py's port range check.
+_PORT_MAPPING = r"(\d{1,5}):(\d{1,5})(/(tcp|udp))?"
+PORT_MAPPING_PATTERN = rf"^{_PORT_MAPPING}$"
+PORT_PATTERN = rf"^{_PORT_MAPPING}(;{_PORT_MAPPING})*$"
 
 
 class Addresses(BaseModel):

@@ -2,10 +2,11 @@ import { describeError, platformQueryKeys, useNotify, useOakestraApi } from "@oa
 import { ConfirmDialog } from "@oakestra/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PackagePlusIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { PlaygroundActionsProps } from "@/host/host-context";
 import { joinWords, plural } from "@/lib/format";
 import { ActionButton } from "../actions/ActionButton";
+import { useConfirmSnapshot } from "../actions/use-confirm-snapshot";
 import { useDeployableSla } from "../actions/use-deployable-sla";
 import { creationErrors, firstApplicationServices } from "../deploy/to-sla-v2";
 import type { Application, SlaMicroservice, SlaV2 } from "../types";
@@ -70,11 +71,8 @@ export function AddServicesButton(props: PlaygroundActionsProps) {
   const api = useOakestraApi();
   const notify = useNotify();
   const queryClient = useQueryClient();
-  // The SLA the dialog asks about, taken when it opens so a new draft can't change it under the
-  // user, and kept after closing so the dialog doesn't go blank during its exit animation. The
-  // plan is made from it on every render, so a refetch of the services updates it.
-  const [confirming, setConfirming] = useState<SlaV2 | null>(null);
-  const [open, setOpen] = useState(false);
+  // The plan is rebuilt from the confirmed SLA on every render, so refetched services update it.
+  const { confirming, open, setOpen, openWith } = useConfirmSnapshot<SlaV2>();
   const { organization, result: parsed, reason: blocked } = useDeployableSla(props);
   const plan = useMemo(
     () => (parsed?.ok ? planAdditions(firstApplicationServices(parsed.sla), services) : null),
@@ -136,8 +134,7 @@ export function AddServicesButton(props: PlaygroundActionsProps) {
         onClick={() => {
           if (!plan || !parsed?.ok) return;
           add.reset();
-          setConfirming(parsed.sla);
-          setOpen(true);
+          openWith(parsed.sla);
         }}
       >
         {toCreate.length > 0

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { validate } from "@/lib/api";
 import { VALIDATE_DEBOUNCE_MS } from "@/lib/constants";
 import { errorPosition } from "@/lib/json-paths";
-import { isObject } from "@/lib/storage";
+import { isRecord } from "@/lib/storage";
 import type { Sla } from "@/lib/types";
 
 export type ValidationStatus = "idle" | "checking" | "valid" | "invalid" | "parse-error";
@@ -31,7 +31,7 @@ function tryParse(text: string): { sla: Sla } | { error: ParseError } {
     const data: unknown = JSON.parse(text);
     // `null` would otherwise leave no SLA to send for validation, and the badge would say
     // "Checking" forever; arrays and scalars only earn a 422 from /validate.
-    if (!isObject(data) || Array.isArray(data)) {
+    if (!isRecord(data)) {
       return { error: { message: "An SLA must be a JSON object", line: 1, column: null } };
     }
     return { sla: data as Sla };

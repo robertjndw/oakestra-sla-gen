@@ -3,35 +3,25 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from operator import itemgetter
-from typing import Literal, get_args
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.runnables import RunnableLambda, RunnableMap, RunnablePassthrough
 from langchain_openai import ChatOpenAI
 
+from .defaults import (
+    DEFAULT_API_KEY,
+    DEFAULT_BASE_URL,
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_METHOD,
+    DEFAULT_MODEL,
+    DEFAULT_REASONING_EFFORT,
+    DEFAULT_TIMEOUT_SECONDS,
+)
 from .models import DEFAULT_CUSTOMER_ID, Clarification, SLARequest
 from .prompts import CORRECTION_TEMPLATE, SYSTEM_PROMPT
 from .registry import image_exists
 from .validation import iter_microservices, validate_sla
-
-# From our evaluation over 18 descriptions: qwen3.8 at low reasoning effort got 18/18 valid
-# SLAs, found real images for 6/8 held-out cases (vs. 4/8 for gpt-oss-20b) and took about
-# 76s per SLA. At the default effort it sometimes burned its whole token budget reasoning
-# and ran up to 13 minutes. gpt-oss-20b stays available via --model as the fast option
-# (~10s/SLA, less accurate on image names). See README.
-DEFAULT_MODEL = "qwen/qwen3.8-27b"
-DEFAULT_REASONING_EFFORT = "low"
-# Per LLM call, not per turn. Generous for the ~76s a normal call takes, but it stops a single
-# hung or runaway call before the playground's nginx proxy gives up at 600s. A turn that needs
-# correction rounds makes several calls, so it can still outlast the proxy.
-DEFAULT_TIMEOUT_SECONDS = 300.0
-
-OutputMethod = Literal["prompt", "json_schema", "function_calling"]
-OUTPUT_METHODS: tuple[str, ...] = get_args(OutputMethod)
-# Which method works depends on the LLM server, not on the request, so this is set per
-# deployment next to the model. See build_structured_llm for why `prompt` is the default.
-DEFAULT_METHOD: OutputMethod = "prompt"
 
 # Plausibility thresholds for the resource questions below. These are generous on purpose -
 # they're meant to catch "10TB of memory" typos and misreadings, not to second-guess anyone
@@ -85,9 +75,9 @@ class Draft:
 
 
 def build_llm(
-    base_url: str = "http://127.0.0.1:1234/v1",
+    base_url: str = DEFAULT_BASE_URL,
     model: str = DEFAULT_MODEL,
-    api_key: str = "lm-studio",
+    api_key: str = DEFAULT_API_KEY,
     temperature: float = 0,
     max_tokens: int = 8192,
     reasoning_effort: str | None = DEFAULT_REASONING_EFFORT,
@@ -267,7 +257,7 @@ class SLASession:
         structured_llm=None,
         method: str = DEFAULT_METHOD,
         customer_id: str = DEFAULT_CUSTOMER_ID,
-        max_retries: int = 3,
+        max_retries: int = DEFAULT_MAX_RETRIES,
         check_images: bool = True,
         on_attempt=None,
     ):
@@ -318,7 +308,6 @@ class SLASession:
         turn_messages = list(messages)
         errors: list[str] = []
         last_candidate: dict | None = None
-        last_questions: list[Clarification] = []
 
         for attempt in range(1, self.max_retries + 1):
             # Transport errors (server down, bad URL, auth) are deliberately not
@@ -331,11 +320,11 @@ class SLASession:
 
             if parsing_error is not None or parsed is None:
                 errors = [f"the model's response could not be parsed: {parsing_error}"]
-                last_candidate, last_questions = None, []
+                last_candidate, questions = None, []
             elif not parsed.applications:
                 # Too vague to draft anything - nothing to validate or check images for.
                 errors = []
-                last_candidate, last_questions = None, list(parsed.questions)
+                last_candidate, questions = None, list(parsed.questions)
             else:
                 candidate = parsed.to_oakestra_sla(self.customer_id)
                 errors = validate_sla(candidate)
@@ -348,13 +337,13 @@ class SLASession:
                     questions += image_questions
                 if not errors:
                     questions += _plausibility_questions(candidate)
-                last_candidate, last_questions = candidate, questions
+                last_candidate = candidate
 
             if self.on_attempt is not None:
                 self.on_attempt(attempt, errors)
 
             if not errors:
-                return Draft(sla=last_candidate, questions=last_questions), raw
+                return Draft(sla=last_candidate, questions=questions), raw
 
             if isinstance(raw, AIMessage):
                 turn_messages.append(raw)
@@ -364,33 +353,14 @@ class SLASession:
         raise SLAGenerationError(errors, last_candidate)
 
 
-def generate_sla(
-    description: str,
-    *,
-    structured_llm=None,
-    llm: ChatOpenAI | None = None,
-    method: str = DEFAULT_METHOD,
-    customer_id: str = DEFAULT_CUSTOMER_ID,
-    max_retries: int = 3,
-    check_images: bool = True,
-    on_attempt=None,
-) -> dict:
-    """Thin non-interactive wrapper around a single-turn `SLASession`.
+def generate_sla(description: str, **session_options) -> dict:
+    """Thin non-interactive wrapper around a single-turn `SLASession`, taking its options.
 
     `structured_llm` lets tests inject a fake runnable so no network call is made.
     `on_attempt(attempt, errors)` is an optional callback for CLI verbose logging.
     Raises `NeedsClarification` if the description was too vague to draft an SLA at all.
     """
-    session = SLASession(
-        llm=llm,
-        structured_llm=structured_llm,
-        method=method,
-        customer_id=customer_id,
-        max_retries=max_retries,
-        check_images=check_images,
-        on_attempt=on_attempt,
-    )
-    draft = session.start(description)
+    draft = SLASession(**session_options).start(description)
     if draft.sla is None:
         raise NeedsClarification(draft.questions)
     return draft.sla

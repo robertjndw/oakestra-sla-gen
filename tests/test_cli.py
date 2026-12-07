@@ -3,7 +3,7 @@
 import pytest
 from helpers import COMPOSE_YAML, EXISTING_SLA_JSON
 
-from oakestra_sla_gen import cli
+from oakestra_sla_gen import cli, generator
 from oakestra_sla_gen.generator import Draft
 from oakestra_sla_gen.models import Clarification
 
@@ -49,7 +49,7 @@ class FakeSession:
 
 def _patch_session(monkeypatch, drafts):
     fake = FakeSession(drafts)
-    monkeypatch.setattr(cli, "SLASession", lambda **kwargs: fake)
+    monkeypatch.setattr(generator, "SLASession", lambda **kwargs: fake)
     return fake
 
 
@@ -181,7 +181,7 @@ def test_sla_flag_keeps_the_uploaded_customer_id_unless_one_is_given(
     sla_file.write_text(EXISTING_SLA_JSON.replace('"customerID": "Admin"', '"customerID": "acme"'))
     fake = FakeSession([Draft(sla=_NGINX_SLA, questions=[])])
     seen = {}
-    monkeypatch.setattr(cli, "SLASession", lambda **kwargs: seen.update(kwargs) or fake)
+    monkeypatch.setattr(generator, "SLASession", lambda **kwargs: seen.update(kwargs) or fake)
 
     code = cli._generate_command(["--sla", str(sla_file), "--no-interactive", *flags])
 
@@ -216,7 +216,7 @@ def test_method_comes_from_the_environment_unless_given(monkeypatch, env, flags,
         monkeypatch.setenv("OAKESTRA_SLA_METHOD", env)
     seen = {}
     fake = FakeSession([Draft(sla=_NGINX_SLA, questions=[])])
-    monkeypatch.setattr(cli, "SLASession", lambda **kwargs: seen.update(kwargs) or fake)
+    monkeypatch.setattr(generator, "SLASession", lambda **kwargs: seen.update(kwargs) or fake)
 
     code = cli._generate_command(["nginx", "--no-interactive", *flags])
 
@@ -316,7 +316,7 @@ def test_serve_includes_playground_routes_and_reasoning_effort(monkeypatch):
 
     captured = {}
     monkeypatch.setattr(
-        cli, "build_llm", lambda **kwargs: captured.setdefault("build_llm_kwargs", kwargs)
+        generator, "build_llm", lambda **kwargs: captured.setdefault("build_llm_kwargs", kwargs)
     )
     monkeypatch.setattr(
         uvicorn,

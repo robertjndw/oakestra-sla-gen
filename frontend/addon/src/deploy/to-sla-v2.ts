@@ -1,15 +1,11 @@
+import { OAKESTRA_NAME } from "@/lib/sla";
+import { isRecord } from "@/lib/storage";
 import type { SlaMicroservice, SlaV2 } from "../types";
-
-/** The backend's rule for application and service names and namespaces. */
-const SLA_NAME = /^[a-zA-Z0-9]{1,32}$/;
 
 export type ToSlaResult = { ok: true; sla: SlaV2 } | { ok: false; errors: string[] };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 function checkName(errors: string[], what: string, value: unknown) {
-  if (typeof value !== "string" || !SLA_NAME.test(value)) {
+  if (typeof value !== "string" || !OAKESTRA_NAME.test(value)) {
     errors.push(`${what} ${JSON.stringify(value ?? "")} must be 1 to 32 letters or digits.`);
   }
 }

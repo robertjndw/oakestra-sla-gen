@@ -5,6 +5,9 @@ const area = (which: StorageArea): Storage => (which === "local" ? localStorage 
 
 export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
+/** Like isObject, but arrays don't count. */
+export const isRecord = (v: unknown): v is Record<string, unknown> => isObject(v) && !Array.isArray(v);
+
 /** Never throws. Null when the key is missing or storage is unavailable. */
 export function readRaw(which: StorageArea, key: string): string | null {
   try {

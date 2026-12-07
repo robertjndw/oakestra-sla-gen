@@ -1,5 +1,6 @@
 import type { SlaMicroservice, Service } from "../types";
-import { comparableFields, serviceToSlaFields, slaEntryFields, stableJson, SLA_SERVICE_FIELDS } from "./sla-fields";
+import { stableJson } from "@/lib/sla";
+import { comparableFields, serviceToSlaFields, slaEntryFields, SLA_SERVICE_FIELDS } from "./sla-fields";
 
 export interface ChangedService {
   name: string;

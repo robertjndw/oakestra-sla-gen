@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { HISTORY_SAVE_DEBOUNCE_MS, HISTORY_STORAGE_KEY } from "@/lib/constants";
 import { parseHistory, readRawHistory, titleFrom, upsertEntry, writeHistory, type HistoryEntry } from "@/lib/history";
 import type { SessionState } from "./use-session";
@@ -118,7 +118,13 @@ export function draftEntry(s: SessionState): DraftEntry | null {
 
 /** Keeps the history entry of the current session up to date with its latest draft. */
 export function useRecordHistory(state: SessionState, key: string = HISTORY_STORAGE_KEY): void {
-  const entry = draftEntry(state);
+  // draftEntry parses the whole SLA, and the provider also re-renders for changes (turn polls,
+  // settings, view requests) that can't affect the entry.
+  const entry = useMemo(
+    () => draftEntry(state),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only these fields feed the entry
+    [state.sessionId, state.modelSla, state.editedSla, state.accepted, state.historySeed, state.rounds],
+  );
   const id = entry?.id ?? null;
   const title = entry?.title ?? "";
   const sla = entry?.sla ?? "";

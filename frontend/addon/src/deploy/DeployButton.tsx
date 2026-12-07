@@ -2,12 +2,12 @@ import { describeError, platformQueryKeys, useNotify, useOakestraApi } from "@oa
 import { ConfirmDialog } from "@oakestra/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RocketIcon } from "lucide-react";
-import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { PlaygroundActionsProps } from "@/host/host-context";
 import { plural } from "@/lib/format";
 import { ActionButton } from "../actions/ActionButton";
 import { hasStatus } from "../actions/action-state";
+import { useConfirmSnapshot } from "../actions/use-confirm-snapshot";
 import { useDeployableSla } from "../actions/use-deployable-sla";
 import type { SlaV2 } from "../types";
 import { creationErrors } from "./to-sla-v2";
@@ -20,10 +20,7 @@ export function DeployButton(props: PlaygroundActionsProps) {
   const notify = useNotify();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  // What the dialog asks about, taken when it opens so it can't change under the user's eyes, and
-  // kept after closing so the dialog doesn't go blank during its exit animation.
-  const [confirming, setConfirming] = useState<SlaV2 | null>(null);
-  const [open, setOpen] = useState(false);
+  const { confirming, open, setOpen, openWith } = useConfirmSnapshot<SlaV2>();
   const { result, reason: blocked } = useDeployableSla(props);
 
   const deploy = useMutation({
@@ -85,8 +82,7 @@ export function DeployButton(props: PlaygroundActionsProps) {
         onClick={() => {
           if (!result?.ok) return;
           deploy.reset();
-          setConfirming(result.sla);
-          setOpen(true);
+          openWith(result.sla);
         }}
       >
         Deploy

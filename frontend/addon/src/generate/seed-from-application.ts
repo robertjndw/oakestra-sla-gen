@@ -1,4 +1,7 @@
+import { slaText } from "@/lib/sla";
+import type { Sla } from "@/lib/types";
 import type { Application, Service } from "../types";
+import { applicationHeader } from "./build-service-sla";
 import { serviceToSlaFields } from "./sla-fields";
 
 /**
@@ -16,22 +19,11 @@ export const MAX_SEED_CHARS = 60_000;
  */
 export function seedFromApplication(application: Application, services: Service[], organization?: string | null): string {
   const doc = (microservices: object[]) =>
-    JSON.stringify(
-      {
-        sla_version: "v2.0",
-        ...(organization ? { customerID: organization } : {}),
-        applications: [
-          {
-            application_name: application.application_name,
-            application_namespace: application.application_namespace,
-            ...(application.application_desc ? { application_desc: application.application_desc } : {}),
-            microservices,
-          },
-        ],
-      },
-      null,
-      2,
-    );
+    slaText({
+      sla_version: "v2.0",
+      ...(organization ? { customerID: organization } : {}),
+      applications: [{ ...applicationHeader(application), microservices }],
+    } as Sla);
 
   const full = doc(services.map(serviceToSlaFields));
   if (full.length <= MAX_SEED_CHARS) return full;
