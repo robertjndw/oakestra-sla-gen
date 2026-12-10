@@ -9,6 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
   createToneMap,
+  sectionTitleClassName,
 } from "@oakestra/ui";
 import { CopyIcon, DownloadIcon } from "lucide-react";
 import type { ComponentType, Ref } from "react";
@@ -94,7 +95,7 @@ export function OutputHeader(props: HeaderProps) {
   return (
     <div className="slagen:flex slagen:min-h-11 slagen:shrink-0 slagen:flex-wrap slagen:items-center slagen:justify-between slagen:gap-x-4 slagen:gap-y-1 slagen:border-b slagen:py-1 slagen:pr-2 slagen:pl-4">
       <div className="slagen:flex slagen:min-w-0 slagen:items-center slagen:gap-2">
-        <h2 className="slagen:text-sm slagen:font-semibold">
+        <h2 className={sectionTitleClassName}>
           {drafts.length > 1 ? (
             <DraftPicker
               title={title}

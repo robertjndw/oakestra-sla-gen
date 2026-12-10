@@ -1,4 +1,4 @@
-import { Button, ConfirmDialog, Inline, Tooltip, TooltipContent, TooltipTrigger } from "@oakestra/ui";
+import { Button, ConfirmDialog, Inline, Tooltip, TooltipContent, TooltipTrigger, cn, focusRingClassName } from "@oakestra/ui";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { useEditorValidation } from "@/hooks/editor-validation";
@@ -29,8 +29,11 @@ export function ModelName() {
     <Tooltip>
       <TooltipTrigger asChild>
         {/* Focusable so the explanation also opens from the keyboard. */}
-        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-        <span tabIndex={0} className="slagen:inline-flex slagen:max-w-64 slagen:items-baseline slagen:gap-1.5 slagen:rounded-sm">
+        <span
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
+          className={cn("slagen:inline-flex slagen:max-w-64 slagen:items-baseline slagen:gap-1.5 slagen:rounded-sm", focusRingClassName)}
+        >
           <span>Model</span>
           <span className="slagen:truncate slagen:font-mono slagen:text-foreground">{model}</span>
         </span>
@@ -62,9 +65,9 @@ export function PlaygroundToolbar() {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Start over?"
+        title="Start a new session?"
         description="This clears the conversation and the current draft."
-        confirmLabel="Start over"
+        confirmLabel="Start new session"
         destructive
         onConfirm={() => {
           setConfirmOpen(false);

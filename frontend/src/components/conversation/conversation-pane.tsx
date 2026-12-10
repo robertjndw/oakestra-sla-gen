@@ -1,4 +1,4 @@
-import { cn } from "@oakestra/ui";
+import { cn, sectionTitleClassName } from "@oakestra/ui";
 import { useCallback, useRef, useState } from "react";
 import { useSessionContext } from "@/hooks/session-context";
 import { selectActiveForm, type RestoredInput } from "@/hooks/use-session";
@@ -82,7 +82,7 @@ export function ConversationPane({ stacked }: { stacked: boolean }) {
       )}
     >
       <div className="slagen:flex slagen:min-h-11 slagen:shrink-0 slagen:items-center slagen:border-b slagen:px-4">
-        <h2 id="slagen-conversation-title" className="slagen:text-sm slagen:font-semibold">
+        <h2 id="slagen-conversation-title" className={sectionTitleClassName}>
           Conversation
         </h2>
       </div>

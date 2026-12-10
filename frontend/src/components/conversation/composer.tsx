@@ -1,6 +1,6 @@
 import { useNotify } from "@oakestra/dashboard-sdk";
 import { Badge, Button, Kbd, Textarea, cn } from "@oakestra/ui";
-import { FileTextIcon, HistoryIcon, LoaderCircleIcon, PaperclipIcon, XIcon } from "lucide-react";
+import { FileTextIcon, HistoryIcon, PaperclipIcon, XIcon } from "lucide-react";
 import { useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from "react";
 import { useSessionContext } from "@/hooks/session-context";
 import type { InputFile } from "@/lib/types";
@@ -48,7 +48,7 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
   const attach = async (file: File) => {
     const res = await readInputFile(file);
     if (!res.ok) {
-      notify.error("File too large", { description: res.error });
+      notify.error("Could not attach the file", { description: res.error });
       return;
     }
     onInputFileChange(res.file);
@@ -193,9 +193,9 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
               // Only one primary action at a time; with nothing typed, Accept is the next step.
               variant={model.acceptPrimary ? "outline" : "default"}
               disabled={!model.canSend}
-              aria-label={model.label}
+              loading={turnRunning}
             >
-              {turnRunning ? <LoaderCircleIcon className="slagen:animate-spin" aria-hidden /> : model.label}
+              {model.label}
             </Button>
           </div>
         </div>

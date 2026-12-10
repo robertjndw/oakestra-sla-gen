@@ -41,7 +41,7 @@ describe("DeployButton", () => {
       { user },
     );
     expect(screen.getByRole("button", { name: /deploy/i }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByLabelText("Fix the problems in the SLA first.")).toBeTruthy();
+    expect(screen.getByText("Fix the problems in the SLA first.")).toBeTruthy();
   });
 
   it("is disabled for a unikernel without arch, which the backend can't create", () => {
@@ -52,7 +52,7 @@ describe("DeployButton", () => {
       { user },
     );
     expect(screen.getByRole("button", { name: /deploy/i }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByLabelText(/web is a unikernel/)).toBeTruthy();
+    expect(screen.getByText(/web is a unikernel/)).toBeTruthy();
   });
 
   it("is disabled for a session without organization", () => {
@@ -79,7 +79,7 @@ describe("DeployButton", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /deploy/i }));
     expect(await screen.findByText(/with 1 service/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Deploy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Deploy application" }));
 
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/applications/app-9"));
     const body = create.mock.calls[0]?.[0];
@@ -98,7 +98,7 @@ describe("DeployButton", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /deploy/i }));
-    fireEvent.click(await screen.findByRole("button", { name: "Deploy" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Deploy application" }));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "An application with this name and namespace already exists. Rename it in the SLA, or open the existing application and use its Generate service tab.",
     );
@@ -116,7 +116,7 @@ describe("DeployButton", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /deploy/i }));
-    fireEvent.click(await screen.findByRole("button", { name: "Deploy" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Deploy application" }));
 
     await waitFor(() => expect(notify.calls.map((call) => call.level)).toEqual(["success"]));
     expect(screen.getByTestId("location").textContent).toBe("/addons/test-addon");

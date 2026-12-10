@@ -16,7 +16,7 @@ export function AcceptedBar({
   return (
     <Alert variant="success">
       <CheckCircle2Icon aria-hidden />
-      <AlertTitle>{`Draft ${draft} is accepted.`}</AlertTitle>
+      <AlertTitle>{`Draft ${draft} accepted`}</AlertTitle>
       <AlertDescription className="slagen:flex slagen:flex-col slagen:gap-3">
         <p>Download it or copy the JSON.</p>
         <div className="slagen:flex slagen:flex-wrap slagen:gap-2">

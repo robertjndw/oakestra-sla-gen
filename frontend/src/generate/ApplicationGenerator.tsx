@@ -6,7 +6,7 @@ import {
   useFeatureEnabled,
   useOakestraApi,
 } from "@oakestra/dashboard-sdk";
-import { Inline, Page, QueryState, type QueryLike } from "@oakestra/ui";
+import { Inline, Page, QueryState, Stack, type QueryLike } from "@oakestra/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ModelName, PlaygroundToolbar } from "@/components/toolbar/playground-toolbar";
@@ -111,7 +111,7 @@ function TabHeader() {
   const addonPath = useAddonPath();
   const { state } = useSessionContext();
   return (
-    <div className="slagen:flex slagen:flex-col slagen:gap-2">
+    <Stack gap="sm">
       <p className="slagen:text-sm slagen:text-muted-foreground">
         <Intro />
       </p>
@@ -119,7 +119,7 @@ function TabHeader() {
         <PlaygroundToolbar />
         <FullPageLink to={addonPath("applications", application._id)} turnRunning={state.turnRunning} />
       </Inline>
-    </div>
+    </Stack>
   );
 }
 
@@ -131,12 +131,12 @@ export default function ApplicationGeneratorTab({ applicationId }: { application
       {(applicationData, servicesData) => (
         <GeneratorContext value={{ application: applicationData, services: servicesData }}>
           <GeneratorPlayground>
-            <div className="slagen:flex slagen:flex-col slagen:gap-3">
+            <Stack>
               <TabHeader />
               {/* A tab sits below the application header, which should stay partly in view, so
                   the playground gets a share of the viewport rather than all of it. */}
               <Workspace className="slagen:h-[70dvh] slagen:min-h-[560px]" />
-            </div>
+            </Stack>
           </GeneratorPlayground>
         </GeneratorContext>
       )}

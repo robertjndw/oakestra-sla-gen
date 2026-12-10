@@ -1,4 +1,4 @@
-import { Alert, AlertDescription } from "@oakestra/ui";
+import { Alert, AlertDescription, AlertTitle } from "@oakestra/ui";
 import { OctagonAlertIcon } from "lucide-react";
 import { Component, type ReactNode } from "react";
 
@@ -34,9 +34,8 @@ export class VisualBoundary extends Component<Props, State> {
       return (
         <Alert variant="destructive" role="status">
           <OctagonAlertIcon aria-hidden />
-          <AlertDescription>
-            This SLA can&apos;t be drawn because some fields have an unexpected shape. Fix it in the Code view.
-          </AlertDescription>
+          <AlertTitle>Could not draw the SLA</AlertTitle>
+          <AlertDescription>Some fields have an unexpected shape. Fix them in the Code view.</AlertDescription>
         </Alert>
       );
     }

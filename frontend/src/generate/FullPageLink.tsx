@@ -1,5 +1,5 @@
-import { Button } from "@oakestra/ui";
-import { ExternalLinkIcon } from "lucide-react";
+import { Button, DisabledReason } from "@oakestra/ui";
+import { Maximize2Icon } from "lucide-react";
 import { Link } from "react-router";
 
 /**
@@ -10,18 +10,17 @@ import { Link } from "react-router";
 export function FullPageLink({ to, turnRunning }: { to: string; turnRunning: boolean }) {
   if (turnRunning) {
     return (
-      // A disabled button gets no pointer events, so the explanation hangs on a wrapper.
-      <span title="Wait until the model has finished its turn.">
-        <Button size="sm" variant="ghost" disabled>
-          <ExternalLinkIcon aria-hidden /> Open full page
+      <DisabledReason reason="Wait until the model has finished its turn.">
+        <Button size="sm" variant="outline" disabled>
+          <Maximize2Icon aria-hidden /> Open full page
         </Button>
-      </span>
+      </DisabledReason>
     );
   }
   return (
-    <Button asChild size="sm" variant="ghost">
+    <Button asChild size="sm" variant="outline">
       <Link to={to}>
-        <ExternalLinkIcon aria-hidden /> Open full page
+        <Maximize2Icon aria-hidden /> Open full page
       </Link>
     </Button>
   );

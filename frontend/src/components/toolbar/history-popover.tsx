@@ -2,10 +2,15 @@ import { useNotify } from "@oakestra/dashboard-sdk";
 import {
   Button,
   ConfirmDialog,
+  EmptyState,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  captionClassName,
+  cn,
+  focusRingInsetClassName,
   formatDateTime,
+  rowHoverClassName,
 } from "@oakestra/ui";
 import { CopyIcon, DownloadIcon, HistoryIcon, Trash2Icon } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -77,20 +82,23 @@ export function HistoryPopover() {
             )}
           </div>
           {entries.length === 0 ? (
-            <p className="slagen:px-2 slagen:pb-2 slagen:text-sm slagen:text-muted-foreground">
-              No saved SLAs yet. The latest draft of every session is kept here.
-            </p>
+            <EmptyState
+              size="sm"
+              headingLevel={3}
+              title="No saved SLAs yet"
+              description="The latest draft of every session is kept here."
+            />
           ) : (
             <ul aria-label="Saved SLAs" className="slagen:flex slagen:max-h-80 slagen:flex-col slagen:overflow-y-auto">
               {rows.map(({ entry, meta }) => (
-                <li key={entry.id} className="slagen:flex slagen:items-center slagen:gap-1 slagen:rounded-md slagen:hover:bg-muted">
+                <li key={entry.id} className={cn("slagen:flex slagen:items-center slagen:gap-1 slagen:rounded-md", rowHoverClassName)}>
                   <button
                     type="button"
-                    className="slagen:min-w-0 slagen:flex-1 slagen:rounded-md slagen:px-2 slagen:py-1.5 slagen:text-left slagen:text-sm slagen:outline-none slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring"
+                    className={cn("slagen:min-w-0 slagen:flex-1 slagen:rounded-md slagen:px-2 slagen:py-1.5 slagen:text-left slagen:text-sm", focusRingInsetClassName)}
                     onClick={() => pick(entry)}
                   >
                     <span className="slagen:block slagen:truncate slagen:font-medium">{entry.title}</span>
-                    <span className="slagen:block slagen:truncate slagen:text-xs slagen:text-muted-foreground">{meta}</span>
+                    <span className={cn("slagen:block slagen:truncate", captionClassName)}>{meta}</span>
                   </button>
                   <div className="slagen:flex slagen:shrink-0 slagen:items-center slagen:pr-1">
                     <Button
@@ -128,7 +136,7 @@ export function HistoryPopover() {
               ))}
             </ul>
           )}
-          <p className="slagen:border-t slagen:px-2 slagen:pt-2 slagen:pb-1 slagen:text-xs slagen:text-muted-foreground">
+          <p className={cn("slagen:border-t slagen:px-2 slagen:pt-2 slagen:pb-1", captionClassName)}>
             Saved in this browser only, including any secrets in the SLAs.
           </p>
         </PopoverContent>
@@ -143,7 +151,7 @@ export function HistoryPopover() {
             ? "This ends the current conversation. Its latest draft stays in the history."
             : "This clears the current conversation."
         }
-        confirmLabel="Open"
+        confirmLabel="Open SLA"
         onConfirm={() => {
           if (confirmEntry) openFromHistory(confirmEntry);
           setConfirmEntry(null);
@@ -155,7 +163,7 @@ export function HistoryPopover() {
         onOpenChange={setConfirmClear}
         title="Clear the history?"
         description={`This deletes ${plural(entries.length, "saved SLA")} from this browser. It can't be undone.`}
-        confirmLabel="Clear"
+        confirmLabel="Clear history"
         destructive
         onConfirm={() => {
           clearHistory(historyKey);

@@ -13,6 +13,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  cn,
+  focusRingClassName,
   plural,
 } from "@oakestra/ui";
 import { ChevronDownIcon, CircleHelpIcon, LockIcon, Settings2Icon } from "lucide-react";
@@ -34,7 +36,7 @@ function LabelWithHelp({ htmlFor, label, children }: { htmlFor: string; label: s
           <button
             type="button"
             aria-label={`About ${label}`}
-            className="slagen:rounded-full slagen:text-muted-foreground slagen:outline-none slagen:hover:text-foreground slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring"
+            className={cn("slagen:rounded-full slagen:text-muted-foreground slagen:transition-colors slagen:hover:text-foreground", focusRingClassName)}
           >
             <CircleHelpIcon className="slagen:size-3.5" aria-hidden />
           </button>

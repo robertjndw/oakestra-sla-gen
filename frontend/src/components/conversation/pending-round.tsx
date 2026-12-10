@@ -21,7 +21,7 @@ export function PendingRound({ round }: { round: Extract<Round, { kind: "pending
     <div className="slagen:flex slagen:flex-col slagen:gap-1 slagen:text-sm">
       <div role="status" className="slagen:flex slagen:flex-wrap slagen:items-baseline slagen:gap-x-2">
         <span className="slagen:animate-pulse slagen:text-muted-foreground slagen:motion-reduce:animate-none">
-          {first ? "Generating the first draft" : "Updating the draft"}
+          {first ? "Generating the first draft..." : "Updating the draft..."}
         </span>
         <span className="slagen:text-muted-foreground slagen:tabular-nums">{`${secs}s`}</span>
       </div>

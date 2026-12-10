@@ -18,7 +18,7 @@ export function Workspace({ className }: { className?: string }) {
     <div
       ref={ref}
       className={cn(
-        "slagen:flex slagen:min-h-0 slagen:flex-col slagen:rounded-lg slagen:border slagen:bg-card",
+        "slagen:flex slagen:min-h-0 slagen:flex-col slagen:rounded-lg slagen:border slagen:bg-card slagen:shadow-xs",
         wide ? "slagen:overflow-hidden" : "slagen:overflow-y-auto",
         className,
       )}

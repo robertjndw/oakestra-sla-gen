@@ -61,7 +61,7 @@ export function RoundView({
       return (
         <Alert variant="destructive">
           <OctagonAlertIcon aria-hidden />
-          <AlertTitle>{`No valid draft. Gave up after ${plural(round.attempts.length || 1, "attempt")}`}</AlertTitle>
+          <AlertTitle>{`Could not draft a valid SLA in ${plural(round.attempts.length || 1, "attempt")}`}</AlertTitle>
           <AlertDescription className="slagen:flex slagen:flex-col slagen:gap-2">
             {shown.length > 0 && (
               <ul className="slagen:list-disc slagen:space-y-0.5 slagen:pl-4">

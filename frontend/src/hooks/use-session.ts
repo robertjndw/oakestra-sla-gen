@@ -311,7 +311,7 @@ function applyResponse(
       const msgs = list.map((d) => d.msg || JSON.stringify(d));
       round = notice(
         state,
-        "The server rejected the request",
+        "Could not send the message",
         msgs.join("; ") || "Check the settings and try again.",
       );
       break;
@@ -319,7 +319,7 @@ function applyResponse(
     case 502:
       round = notice(
         state,
-        "The model server returned an error",
+        "Could not get a draft from the model server",
         detail,
         "Check that LM Studio (or your OpenAI-compatible server) is running and reachable from the playground, then send again.",
       );
@@ -343,13 +343,13 @@ function applyResponse(
     case 0:
       round = notice(
         state,
-        "Can't reach the playground server",
+        "Could not reach the playground server",
         detail,
         "Check that the API is running (oakestra-sla-gen serve).",
       );
       break;
     default:
-      round = notice(state, "Something went wrong", detail || `The server answered with status ${res.status}.`);
+      round = notice(state, "Could not get a reply from the server", detail || `The server answered with status ${res.status}.`);
   }
   return { ...base, restoredInput: restored, nextId: state.nextId + 1, rounds: [...rounds, round] };
 }

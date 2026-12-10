@@ -50,7 +50,8 @@ export function DeployButton(props: PlaygroundActionsProps) {
       // Not `invalidate`, which awaits the refetch: the shell's application lists refetch in the
       // background while we navigate.
       void queryClient.invalidateQueries({ queryKey: platformQueryKeys.applications() });
-      notify.success(`Deployed ${body.applications[0]?.application_name ?? "the application"}`, {
+      const name = body.applications[0]?.application_name;
+      notify.success(name ? `Application ${name} deployed` : "Application deployed", {
         // Creating an application only registers its services; nothing runs until its instances
         // are deployed, which the application page offers next.
         description: applicationsEnabled
@@ -100,10 +101,11 @@ export function DeployButton(props: PlaygroundActionsProps) {
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title="Deploy to Oakestra?"
+        title="Deploy the application?"
         description={description}
         error={error}
-        confirmLabel="Deploy"
+        confirmLabel="Deploy application"
+        pendingLabel="Deploying..."
         pending={deploy.isPending}
         onConfirm={() => {
           if (confirming) deploy.mutate(confirming);

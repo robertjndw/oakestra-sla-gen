@@ -1,4 +1,4 @@
-import { Collapsible, CollapsibleContent, CollapsibleTrigger, StatusDot } from "@oakestra/ui";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger, StatusDot, cn, focusRingClassName } from "@oakestra/ui";
 import { ChevronDownIcon, ListChecksIcon } from "lucide-react";
 import { plural } from "@/lib/format";
 import type { Attempt } from "@/lib/types";
@@ -8,11 +8,16 @@ export function Attempts({ attempts }: { attempts: Attempt[] }) {
   if (attempts.length < 2) return null;
   return (
     <Collapsible className="slagen:w-full">
-      <CollapsibleTrigger className="slagen:group/attempts slagen:flex slagen:w-full slagen:items-center slagen:gap-2 slagen:rounded-sm slagen:text-sm slagen:text-muted-foreground slagen:outline-none slagen:hover:text-foreground slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring">
+      <CollapsibleTrigger
+        className={cn(
+          "slagen:group/attempts slagen:flex slagen:w-full slagen:items-center slagen:gap-2 slagen:rounded-sm slagen:text-sm slagen:text-muted-foreground slagen:transition-colors slagen:hover:text-foreground",
+          focusRingClassName,
+        )}
+      >
         <ListChecksIcon className="slagen:size-4" aria-hidden />
         <span className="slagen:flex-1 slagen:text-left">{`Show all ${attempts.length} attempts`}</span>
         <ChevronDownIcon
-          className="slagen:size-4 slagen:transition-transform slagen:group-data-[state=open]/attempts:rotate-180"
+          className="slagen:size-4 slagen:transition-transform slagen:duration-200 slagen:ease-out slagen:group-data-[state=open]/attempts:rotate-180"
           aria-hidden
         />
       </CollapsibleTrigger>

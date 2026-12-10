@@ -93,7 +93,7 @@ export function AddServicesButton(props: PlaygroundActionsProps) {
     errorMessage: false,
     onSuccess: (result) => {
       setOpen(false);
-      notify.success(`Added ${plural(result.deployed_services.length, "service")} to ${application.application_name}`, {
+      notify.success(`${plural(result.deployed_services.length, "service")} added to ${application.application_name}`, {
         description:
           result.failed_services.length > 0
             ? describeFailures(result.failed_services)
@@ -149,6 +149,7 @@ export function AddServicesButton(props: PlaygroundActionsProps) {
         description={description}
         error={add.isError ? describeError(add.error) : null}
         confirmLabel="Add services"
+        pendingLabel="Adding..."
         pending={add.isPending}
         onConfirm={() => {
           if (!confirmingPlan) return;

@@ -10,8 +10,8 @@ export function PendingDraftDialog() {
       onOpenChange={(open) => {
         if (!open) dismissPendingDraft();
       }}
-      title="The model sent a new draft"
-      description="Replace your edits in the Code view with it? You can still go back to it later with Reset to model draft."
+      title="Replace your edits with the new draft?"
+      description="The model sent a new draft while you were editing the Code view. If you keep your edits, Reset to model draft still goes back to it later."
       cancelLabel="Keep my edits"
       confirmLabel="Replace my edits"
       destructive

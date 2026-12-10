@@ -1,4 +1,15 @@
-import { Badge, InlineCode, StatusBadge, StatusDot, Tooltip, TooltipContent, TooltipTrigger } from "@oakestra/ui";
+import {
+  Badge,
+  InlineCode,
+  StatusBadge,
+  StatusDot,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  cn,
+  focusRingClassName,
+  sectionTitleClassName,
+} from "@oakestra/ui";
 import { useState, type ReactNode } from "react";
 import { serviceKey, type FactRow } from "@/lib/field-ref";
 import { joinWords, plural } from "@/lib/format";
@@ -50,7 +61,7 @@ function Fact({
               <span
                 // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                 tabIndex={0}
-                className="slagen:inline-flex slagen:items-center slagen:gap-1.5 slagen:rounded-sm slagen:font-medium slagen:outline-none slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring"
+                className={cn("slagen:inline-flex slagen:items-center slagen:gap-1.5 slagen:rounded-sm slagen:font-medium", focusRingClassName)}
               >
                 <StatusDot tone="info" size="sm" aria-hidden />
                 {label}
@@ -125,7 +136,7 @@ export function ServiceCard({ service: s, mark, links, targets }: Props) {
     >
       <div className="slagen:flex slagen:flex-col slagen:gap-1.5 slagen:border-b slagen:px-4 slagen:py-2.5">
         <div className="slagen:flex slagen:flex-wrap slagen:items-center slagen:gap-2">
-          <h3 className="slagen:text-sm slagen:font-semibold">{serviceName(s)}</h3>
+          <h3 className={sectionTitleClassName}>{serviceName(s)}</h3>
           {ms.microservice_namespace && (
             <span className="slagen:text-xs slagen:text-muted-foreground">namespace {ms.microservice_namespace}</span>
           )}
@@ -145,7 +156,7 @@ export function ServiceCard({ service: s, mark, links, targets }: Props) {
       <div className="slagen:px-4 slagen:py-3.5">
         <dl className="slagen:grid slagen:grid-cols-[6.25rem_minmax(0,1fr)] slagen:gap-x-3 slagen:gap-y-2 slagen:text-sm">
           <Fact row="code" label="Image" changed={has("code")} highlighted={on("code")}>
-            <Code>{ms.code || "none"}</Code>
+            <Code>{ms.code || "-"}</Code>
             {ms.code && <CopyButton value={ms.code} what="image" />}
           </Fact>
           {ms.virtualization && ms.virtualization !== "container" && (
@@ -207,7 +218,7 @@ export function ServiceCard({ service: s, mark, links, targets }: Props) {
                             <button
                               key={serviceId(t.target)}
                               type="button"
-                              className="slagen:ml-2 slagen:rounded-sm slagen:text-primary slagen:underline-offset-2 slagen:outline-none slagen:hover:underline slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring"
+                              className={cn("slagen:ml-2 slagen:rounded-sm slagen:text-primary slagen:underline-offset-2 slagen:hover:underline", focusRingClassName)}
                               onClick={() => focusService(t.target)}
                             >
                               reaches {serviceName(t.target)}

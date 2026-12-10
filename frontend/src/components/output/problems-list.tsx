@@ -1,3 +1,4 @@
+import { cn, focusRingInsetClassName, rowHoverClassName } from "@oakestra/ui";
 import type { ProblemItem } from "./problems";
 
 interface Props {
@@ -15,7 +16,12 @@ export function ProblemsList({ items, onSelect }: Props) {
             type="button"
             disabled={!item.line}
             onClick={() => item.line && onSelect(item.line)}
-            className="slagen:flex slagen:w-full slagen:items-baseline slagen:gap-3 slagen:px-4 slagen:py-2 slagen:text-left slagen:text-sm slagen:outline-none slagen:enabled:hover:bg-muted slagen:focus-visible:bg-muted"
+            className={cn(
+              "slagen:flex slagen:w-full slagen:items-baseline slagen:gap-3 slagen:px-4 slagen:py-2 slagen:text-left slagen:text-sm",
+              // A problem without a line has nowhere to jump to, so it does not look clickable either.
+              item.line ? rowHoverClassName : undefined,
+              focusRingInsetClassName,
+            )}
           >
             <span className="slagen:w-14 slagen:shrink-0 slagen:font-mono slagen:text-xs slagen:text-destructive">
               {item.line ? "Line " + item.line : "JSON"}

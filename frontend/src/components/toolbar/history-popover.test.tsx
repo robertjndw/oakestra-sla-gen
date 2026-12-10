@@ -71,7 +71,7 @@ describe("HistoryPopover", () => {
     const user = await openPopover(api);
     await user.click(screen.getByRole("button", { name: /^web shop/ }));
     expect(api.openFromHistory).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Open" }));
+    await user.click(screen.getByRole("button", { name: "Open SLA" }));
     expect(api.openFromHistory).toHaveBeenCalledWith(shop);
   });
 
@@ -89,7 +89,7 @@ describe("HistoryPopover", () => {
     writeHistory([shop, blog]);
     const user = await openPopover(fakeApi());
     await user.click(screen.getByRole("button", { name: "Clear all" }));
-    await user.click(screen.getByRole("button", { name: "Clear" }));
+    await user.click(screen.getByRole("button", { name: "Clear history" }));
     expect(readHistory()).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { Badge, StatusDot } from "@oakestra/ui";
+import { Badge, StatusDot, cn, focusRingClassName } from "@oakestra/ui";
 
 export type Status = "ok" | "ask";
 
@@ -29,7 +29,10 @@ export function StatusHead({ status, title, meta, onTitleClick, titleLabel, curr
           aria-label={titleLabel}
           aria-current={current || undefined}
           onClick={onTitleClick}
-          className="slagen:rounded-sm slagen:font-medium slagen:underline slagen:decoration-border slagen:underline-offset-4 slagen:outline-none slagen:hover:decoration-foreground slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring"
+          className={cn(
+            "slagen:rounded-sm slagen:font-medium slagen:underline slagen:decoration-border slagen:underline-offset-4 slagen:transition-colors slagen:hover:decoration-foreground",
+            focusRingClassName,
+          )}
         >
           {title}
         </button>

@@ -117,6 +117,6 @@ describe("AddServicesButton", () => {
   it("is disabled while a new unikernel has no arch", () => {
     renderButton(slaWith(slaService({ microservice_name: "uk", virtualization: "unikernel", addresses: undefined })));
     expect(screen.getByRole("button", { name: /add 1 service to shop/i }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByLabelText(/uk is a unikernel/)).toBeTruthy();
+    expect(screen.getByText(/uk is a unikernel/)).toBeTruthy();
   });
 });

@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, AlertTitle, StatusBadge } from "@oakestra/ui";
+import { Alert, AlertDescription, AlertTitle, StatusBadge, captionClassName, cn } from "@oakestra/ui";
 import type { ReactNode } from "react";
 import { joinWords, plural } from "@/lib/format";
 import { describePlacement, describeResources, fieldLabel, parsePorts, portLabel, serviceName } from "@/lib/sla";
@@ -68,7 +68,7 @@ export function ServicePreview({ service: s, mark, links }: Props) {
 
       <dl className="slagen:grid slagen:grid-cols-[4.5rem_minmax(0,1fr)] slagen:gap-x-3 slagen:gap-y-1.5 slagen:text-xs">
         <Row label="Image">
-          <code className="slagen:font-mono slagen:break-all">{ms.code || "none"}</code>
+          <code className="slagen:font-mono slagen:break-all">{ms.code || "-"}</code>
         </Row>
         {ms.virtualization && ms.virtualization !== "container" && (
           <Row label="Runtime">{ms.virtualization}</Row>
@@ -86,7 +86,7 @@ export function ServicePreview({ service: s, mark, links }: Props) {
         {placement && <Row label="Placement">{placement}</Row>}
       </dl>
 
-      <p className="slagen:border-t slagen:pt-2 slagen:text-xs slagen:text-muted-foreground">Click for the full configuration</p>
+      <p className={cn("slagen:border-t slagen:pt-2", captionClassName)}>Click for the full configuration</p>
     </div>
   );
 }

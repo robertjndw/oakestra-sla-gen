@@ -192,9 +192,9 @@ describe("status branches", () => {
 
   it.each([
     [409, "Still working on the previous message"],
-    [502, "The model server returned an error"],
-    [0, "Can't reach the playground server"],
-    [500, "Something went wrong"],
+    [502, "Could not get a draft from the model server"],
+    [0, "Could not reach the playground server"],
+    [500, "Could not get a reply from the server"],
   ])("status %i", (status, title) => {
     const s = run(initialState(), start(1), fail(status, { detail: "d" }));
     const r = last(s);

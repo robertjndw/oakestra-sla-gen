@@ -1,4 +1,4 @@
-import { Alert, AlertDescription } from "@oakestra/ui";
+import { Alert, AlertDescription, Stack, captionClassName, cn, sectionTitleClassName } from "@oakestra/ui";
 import { OctagonAlertIcon, TriangleAlertIcon } from "lucide-react";
 import { useMemo } from "react";
 import type { ParseError } from "@/hooks/use-validation";
@@ -30,7 +30,7 @@ export function VisualView({ sla, previous, errors, parseError }: Props) {
   const multiApp = apps.length > 1;
 
   return (
-    <div className="slagen:flex slagen:flex-col slagen:gap-4">
+    <Stack>
       {parseError && (
         <Alert variant="warning" role="status">
           <TriangleAlertIcon aria-hidden />
@@ -40,7 +40,7 @@ export function VisualView({ sla, previous, errors, parseError }: Props) {
         </Alert>
       )}
       <div className="slagen:flex slagen:flex-col slagen:gap-1">
-        <p className="slagen:font-semibold">{summarize(sla, list)}</p>
+        <p className={sectionTitleClassName}>{summarize(sla, list)}</p>
         {description && <p className="slagen:text-sm slagen:text-muted-foreground">{description}</p>}
       </div>
       {problems.global.length > 0 && (
@@ -61,22 +61,20 @@ export function VisualView({ sla, previous, errors, parseError }: Props) {
           <MapLegend links={links.length > 0} exposed={exposed} several={list.length > 1} />
         </div>
       )}
-      <div className="slagen:flex slagen:flex-col slagen:gap-4">
+      <Stack>
         {list.map((s, i) => (
           <div key={s.key + i} className="slagen:flex slagen:flex-col slagen:gap-3">
             {multiApp && (i === 0 || list[i - 1]?.app !== s.app) && (
-              <p className="slagen:pt-2 slagen:text-sm">
-                <strong>{s.app.application_name || "Application"}</strong>
-                {s.app.application_desc && (
-                  <span className="slagen:text-muted-foreground">{"  " + s.app.application_desc}</span>
-                )}
-              </p>
+              <div className="slagen:pt-2 slagen:text-sm">
+                <p className="slagen:font-medium">{s.app.application_name || "Application"}</p>
+                {s.app.application_desc && <p className="slagen:text-muted-foreground">{s.app.application_desc}</p>}
+              </div>
             )}
             {marks[s.key] && <ServiceCard service={s} mark={marks[s.key]} links={links} targets={targets} />}
           </div>
         ))}
-      </div>
-    </div>
+      </Stack>
+    </Stack>
   );
 }
 
@@ -96,7 +94,7 @@ function LegendLine({ dashed }: { dashed?: boolean }) {
 function MapLegend({ links, exposed, several }: { links: boolean; exposed: boolean; several: boolean }) {
   if (!links && !exposed && !several) return null;
   return (
-    <div className="slagen:flex slagen:flex-wrap slagen:gap-x-5 slagen:gap-y-1 slagen:text-xs slagen:text-muted-foreground">
+    <div className={cn("slagen:flex slagen:flex-wrap slagen:gap-x-5 slagen:gap-y-1", captionClassName)}>
       {links && (
         <span className="slagen:inline-flex slagen:items-center slagen:gap-2">
           <LegendLine />

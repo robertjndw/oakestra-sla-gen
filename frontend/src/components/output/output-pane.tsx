@@ -123,7 +123,7 @@ export function OutputPane({ stacked }: { stacked: boolean }) {
     backToLatest();
     // Hand edits never reach the model, so it is worth saying that the next draft builds on the
     // latest one, not on the restored one.
-    notify.success(`Restored draft ${viewed.draft}`, {
+    notify.success(`Draft ${viewed.draft} restored`, {
       description: `It's your working copy now. The model still refines from draft ${state.draftCount}.`,
     });
   };

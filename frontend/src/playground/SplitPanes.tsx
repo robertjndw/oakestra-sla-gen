@@ -1,5 +1,5 @@
 import { usePreference } from "@oakestra/dashboard-sdk";
-import { cn } from "@oakestra/ui";
+import { cn, focusRingClassName } from "@oakestra/ui";
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 const MIN = 30;
@@ -83,7 +83,10 @@ export function SplitPanes({ wide, start, end, label }: Props) {
           onPointerMove={onPointerMove}
           onKeyDown={onKeyDown}
           onDoubleClick={() => setSize(DEFAULT)}
-          className="slagen:relative slagen:w-px slagen:shrink-0 slagen:cursor-col-resize slagen:bg-border slagen:outline-none slagen:after:absolute slagen:after:inset-y-0 slagen:after:-left-1.5 slagen:after:w-3 slagen:hover:bg-ring slagen:focus-visible:bg-ring slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring"
+          className={cn(
+            "slagen:relative slagen:w-px slagen:shrink-0 slagen:cursor-col-resize slagen:bg-border slagen:transition-colors slagen:after:absolute slagen:after:inset-y-0 slagen:after:-left-1.5 slagen:after:w-3 slagen:hover:bg-ring slagen:focus-visible:bg-ring",
+            focusRingClassName,
+          )}
         />
       )}
       <div className={cn("slagen:flex slagen:min-w-0 slagen:flex-1 slagen:flex-col", wide && "slagen:min-h-0")}>{end}</div>

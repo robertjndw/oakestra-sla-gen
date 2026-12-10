@@ -32,7 +32,7 @@ export function DraftPicker({ title, drafts, shown, edited, onSelect, triggerRef
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button ref={triggerRef} type="button" variant="ghost" size="sm" className="slagen:-ml-2 slagen:font-semibold">
+        <Button ref={triggerRef} type="button" variant="ghost" size="sm" className="slagen:-ml-2 slagen:text-base slagen:font-semibold">
           {title}
           <span className="slagen:sr-only">, choose a draft to view</span>
           <ChevronDownIcon className="slagen:text-muted-foreground" aria-hidden />
