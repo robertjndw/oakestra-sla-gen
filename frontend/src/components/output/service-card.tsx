@@ -1,7 +1,5 @@
+import { Badge, InlineCode, StatusBadge, StatusDot, Tooltip, TooltipContent, TooltipTrigger } from "@oakestra/ui";
 import { useState, type ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardTitle } from "@/components/ui/card";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { serviceKey, type FactRow } from "@/lib/field-ref";
 import { joinWords, plural } from "@/lib/format";
 import { isSecretEnv, splitCmdSecrets } from "@/lib/secrets";
@@ -12,7 +10,7 @@ import { useFieldHighlight, useMountedService } from "./field-highlight";
 import { focusService } from "./focus-service";
 import { serviceId } from "./map-layout";
 import type { ServiceMark } from "./marks";
-import { CopyButton, Masked, RevealButton } from "./value-actions";
+import { CopyValueButton as CopyButton, Masked, RevealButton } from "./value-actions";
 
 interface Props {
   service: ServiceEntry;
@@ -37,7 +35,8 @@ function Fact({
 }) {
   return (
     // A subgrid row, so the highlight can cover label and value as one block. The ring is the
-    // same color as the background and only pads the highlight out past the text.
+    // same color as the background and only pads the highlight out past the text. Not FactList:
+    // its rows take no attributes, and focusField finds a row by data-row.
     <div
       data-row={row}
       data-highlighted={highlighted}
@@ -46,13 +45,14 @@ function Fact({
       {changed ? (
         <dt>
           <Tooltip>
-            {/* Focusable so the tooltip also opens from the keyboard. */}
             <TooltipTrigger asChild>
+              {/* Focusable so the tooltip also opens from the keyboard. */}
               <span
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                 tabIndex={0}
-                className="slagen:inline-flex slagen:items-center slagen:gap-1.5 slagen:rounded-sm slagen:font-medium slagen:text-amber slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring slagen:focus-visible:outline-none"
+                className="slagen:inline-flex slagen:items-center slagen:gap-1.5 slagen:rounded-sm slagen:font-medium slagen:outline-none slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring"
               >
-                <span aria-hidden className="slagen:size-1.5 slagen:shrink-0 slagen:rounded-full slagen:bg-amber-dot" />
+                <StatusDot tone="info" size="sm" aria-hidden />
                 {label}
                 <span className="slagen:sr-only">(changed)</span>
               </span>
@@ -68,9 +68,7 @@ function Fact({
   );
 }
 
-const Code = ({ children }: { children: ReactNode }) => (
-  <code className="slagen:rounded slagen:bg-muted slagen:px-1.5 slagen:py-0.5 slagen:font-mono slagen:text-xs slagen:break-all">{children}</code>
-);
+const Code = ({ children }: { children: ReactNode }) => <InlineCode className="slagen:break-all">{children}</InlineCode>;
 
 function EnvValue({ name, value }: { name: string; value: string }) {
   const secret = isSecretEnv(name, value);
@@ -117,33 +115,34 @@ export function ServiceCard({ service: s, mark, links, targets }: Props) {
   const on = (row: FactRow) => highlight === row;
 
   return (
-    <Card
+    <section
       id={serviceId(s)}
+      aria-label={serviceName(s)}
       data-service-name={serviceKey(ms.microservice_name)}
       data-highlighted={highlighted}
-      className="slagen:scroll-mt-4 slagen:gap-0 slagen:py-0 slagen:transition-shadow slagen:data-[errors=true]:ring-rust/60 slagen:data-[highlighted=true]:ring-2 slagen:data-[highlighted=true]:ring-primary slagen:motion-reduce:transition-none"
+      className="slagen:scroll-mt-4 slagen:rounded-lg slagen:border slagen:bg-card slagen:shadow-xs slagen:transition-shadow slagen:data-[errors=true]:border-destructive slagen:data-[highlighted=true]:ring-2 slagen:data-[highlighted=true]:ring-ring slagen:motion-reduce:transition-none"
       data-errors={mark.errors.length > 0}
     >
-      <div className="slagen:flex slagen:flex-col slagen:gap-1.5 slagen:border-b slagen:bg-muted/40 slagen:px-4 slagen:py-2.5">
+      <div className="slagen:flex slagen:flex-col slagen:gap-1.5 slagen:border-b slagen:px-4 slagen:py-2.5">
         <div className="slagen:flex slagen:flex-wrap slagen:items-center slagen:gap-2">
-          <CardTitle className="slagen:text-sm slagen:font-semibold">{serviceName(s)}</CardTitle>
+          <h3 className="slagen:text-sm slagen:font-semibold">{serviceName(s)}</h3>
           {ms.microservice_namespace && (
             <span className="slagen:text-xs slagen:text-muted-foreground">namespace {ms.microservice_namespace}</span>
           )}
-          {mark.added && <Badge variant="warning">New in this draft</Badge>}
+          {mark.added && <StatusBadge tone="info">New in this draft</StatusBadge>}
           {mark.errors.length > 0 && (
-            <Badge variant="danger">{plural(mark.errors.length, "problem")}</Badge>
+            <StatusBadge tone="destructive">{plural(mark.errors.length, "problem")}</StatusBadge>
           )}
         </div>
         {mark.errors.length > 0 && (
-          <ul className="slagen:list-disc slagen:space-y-0.5 slagen:pl-5 slagen:text-sm slagen:text-rust">
+          <ul className="slagen:list-disc slagen:space-y-0.5 slagen:pl-5 slagen:text-sm slagen:text-destructive">
             {mark.errors.map((e, i) => (
               <li key={i}>{e}</li>
             ))}
           </ul>
         )}
       </div>
-      <CardContent className="slagen:px-4 slagen:py-3.5">
+      <div className="slagen:px-4 slagen:py-3.5">
         <dl className="slagen:grid slagen:grid-cols-[6.25rem_minmax(0,1fr)] slagen:gap-x-3 slagen:gap-y-2 slagen:text-sm">
           <Fact row="code" label="Image" changed={has("code")} highlighted={on("code")}>
             <Code>{ms.code || "none"}</Code>
@@ -208,7 +207,7 @@ export function ServiceCard({ service: s, mark, links, targets }: Props) {
                             <button
                               key={serviceId(t.target)}
                               type="button"
-                              className="slagen:ml-2 slagen:rounded slagen:text-primary slagen:underline-offset-2 slagen:hover:underline slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring slagen:focus-visible:outline-none"
+                              className="slagen:ml-2 slagen:rounded-sm slagen:text-primary slagen:underline-offset-2 slagen:outline-none slagen:hover:underline slagen:focus-visible:ring-2 slagen:focus-visible:ring-ring"
                               onClick={() => focusService(t.target)}
                             >
                               reaches {serviceName(t.target)}
@@ -234,7 +233,7 @@ export function ServiceCard({ service: s, mark, links, targets }: Props) {
             </Fact>
           )}
         </dl>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

@@ -1,7 +1,6 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { useNotify } from "@oakestra/dashboard-sdk";
+import { Alert, AlertDescription, AlertTitle, Button } from "@oakestra/ui";
 import { CheckCircle2Icon } from "lucide-react";
-import { useHost } from "@/host/host-context";
 import { copySla, downloadSla } from "@/lib/file-actions";
 
 export function AcceptedBar({
@@ -13,14 +12,15 @@ export function AcceptedBar({
   sla: string;
   onKeepRefining: () => void;
 }) {
-  const { notify } = useHost();
+  const notify = useNotify();
   return (
-    <Alert>
-      <CheckCircle2Icon className="slagen:text-primary" />
+    <Alert variant="success">
+      <CheckCircle2Icon aria-hidden />
       <AlertTitle>{`Draft ${draft} is accepted.`}</AlertTitle>
       <AlertDescription className="slagen:flex slagen:flex-col slagen:gap-3">
         <p>Download it or copy the JSON.</p>
         <div className="slagen:flex slagen:flex-wrap slagen:gap-2">
+          {/* eslint-disable-next-line jsx-a11y/no-autofocus -- it replaces the composer, which had focus */}
           <Button type="button" size="sm" autoFocus onClick={() => downloadSla(sla)}>
             Download sla.json
           </Button>

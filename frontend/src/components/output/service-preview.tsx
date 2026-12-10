@@ -1,6 +1,5 @@
+import { Alert, AlertDescription, AlertTitle, StatusBadge } from "@oakestra/ui";
 import type { ReactNode } from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { joinWords, plural } from "@/lib/format";
 import { describePlacement, describeResources, fieldLabel, parsePorts, portLabel, serviceName } from "@/lib/sla";
 import type { ServiceLink } from "@/lib/sla";
@@ -45,7 +44,7 @@ export function ServicePreview({ service: s, mark, links }: Props) {
 
       {mark.errors.length > 0 && (
         // Alert defaults to role="alert", which would be announced every time the card opens.
-        <Alert variant="danger" role="group" className="slagen:gap-1 slagen:rounded-md slagen:px-2.5 slagen:py-2 slagen:text-xs">
+        <Alert variant="destructive" role="group" className="slagen:px-2.5 slagen:py-2 slagen:text-xs">
           <AlertTitle className="slagen:font-semibold">{plural(mark.errors.length, "problem")}</AlertTitle>
           <AlertDescription className="slagen:text-xs">
             <ul className="slagen:list-disc slagen:space-y-0.5 slagen:pl-4">
@@ -58,12 +57,12 @@ export function ServicePreview({ service: s, mark, links }: Props) {
         </Alert>
       )}
       {mark.added ? (
-        <Badge variant="warning">New in this draft</Badge>
+        <StatusBadge tone="info">New in this draft</StatusBadge>
       ) : (
         mark.changed.length > 0 && (
-          <Badge variant="warning" className="slagen:h-auto slagen:justify-start slagen:text-left slagen:whitespace-normal">
+          <StatusBadge tone="info" className="slagen:h-auto slagen:text-left slagen:whitespace-normal">
             Changed: {joinWords(mark.changed.map(fieldLabel))}
-          </Badge>
+          </StatusBadge>
         )
       )}
 

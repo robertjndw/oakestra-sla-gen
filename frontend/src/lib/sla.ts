@@ -56,7 +56,8 @@ export const slaText = (sla: Sla): string => JSON.stringify(sla, null, 2);
 export const serviceName = (s: ServiceEntry): string => s.ms.microservice_name || "unnamed";
 
 export function shortImage(ref: unknown): string {
-  return String(ref || "").replace(/^(index\.)?docker\.io\/(library\/)?/, "");
+  const text = typeof ref === "string" ? ref : typeof ref === "number" ? String(ref) : "";
+  return text.replace(/^(index\.)?docker\.io\/(library\/)?/, "");
 }
 
 export function parsePorts(port: string | undefined): PortMapping[] {
@@ -145,7 +146,7 @@ export function describeField(c: FieldChange): string {
     return `${label} ${formatMb(c.from as number)} to ${formatMb(c.to as number)}`;
   }
   if ((c.field === "vcpus" || c.field === "vgpus") && numeric) {
-    return `${label} ${c.from} to ${c.to}`;
+    return `${label} ${c.from as number} to ${c.to as number}`;
   }
   if (c.field === "port") {
     return c.to ? "ports now " + parsePorts(c.to as string).map(portLabel).join(", ") : "no longer exposed";

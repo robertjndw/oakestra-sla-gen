@@ -1,6 +1,6 @@
+import { Alert, AlertDescription } from "@oakestra/ui";
 import { OctagonAlertIcon } from "lucide-react";
 import { Component, type ReactNode } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface Props {
   /** The SLA being drawn; a new one gets another try. */
@@ -15,9 +15,9 @@ interface State {
 
 // The Visual view reads hand-edited JSON that only has to parse, so a field with the wrong type
 // (say "environment": "A=1") can throw while rendering. Without this boundary that unmounts the
-// whole app and the conversation with it.
+// whole playground and the conversation with it.
 export class VisualBoundary extends Component<Props, State> {
-  state: State = { failedFor: undefined, failed: false };
+  override state: State = { failedFor: undefined, failed: false };
 
   static getDerivedStateFromError(): Partial<State> {
     return { failed: true };
@@ -29,14 +29,13 @@ export class VisualBoundary extends Component<Props, State> {
     return null;
   }
 
-  render() {
+  override render() {
     if (this.state.failed) {
       return (
-        <Alert variant="danger" role="status">
-          <OctagonAlertIcon />
+        <Alert variant="destructive" role="status">
+          <OctagonAlertIcon aria-hidden />
           <AlertDescription>
-            This SLA can't be drawn because some fields have an unexpected shape. Fix it in the Code
-            view.
+            This SLA can&apos;t be drawn because some fields have an unexpected shape. Fix it in the Code view.
           </AlertDescription>
         </Alert>
       );

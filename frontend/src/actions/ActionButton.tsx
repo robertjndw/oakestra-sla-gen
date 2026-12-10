@@ -1,0 +1,33 @@
+import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@oakestra/ui";
+import type { ComponentType, ReactNode } from "react";
+
+interface ActionButtonProps {
+  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  children: ReactNode;
+  /** Set when the action can't run right now; disables the button and explains why. */
+  disabledReason?: string | null;
+  onClick: () => void;
+}
+
+/** The page's primary action in the playground toolbar, next to New session. */
+export function ActionButton({ icon: Icon, children, disabledReason, onClick }: ActionButtonProps) {
+  const button = (
+    <Button size="sm" className="slagen:ml-1" disabled={!!disabledReason} onClick={onClick}>
+      <Icon aria-hidden />
+      <span className="slagen:max-w-56 slagen:truncate">{children}</span>
+    </Button>
+  );
+  if (!disabledReason) return button;
+  // A disabled button gets no pointer or focus events, so the tooltip hangs on a focusable wrapper.
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- see above */}
+        <span tabIndex={0} aria-label={disabledReason} className="slagen:inline-flex slagen:rounded-md">
+          {button}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="slagen:max-w-72">{disabledReason}</TooltipContent>
+    </Tooltip>
+  );
+}

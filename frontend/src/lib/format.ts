@@ -1,6 +1,5 @@
-export function plural(n: number, one: string, many?: string): string {
-  return `${n} ${n === 1 ? one : (many ?? one + "s")}`;
-}
+// The dashboard's own, so counts read the same as in the rest of the UI.
+export { plural } from "@oakestra/ui";
 
 export function joinWords(items: string[]): string {
   if (items.length <= 1) return items.join("");

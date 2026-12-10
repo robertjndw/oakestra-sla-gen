@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { HISTORY_SAVE_DEBOUNCE_MS, HISTORY_STORAGE_KEY } from "@/lib/constants";
+import { HISTORY_SAVE_DEBOUNCE_MS } from "@/lib/constants";
 import { parseHistory, readRawHistory, titleFrom, upsertEntry, writeHistory, type HistoryEntry } from "@/lib/history";
 import type { SessionState } from "./use-session";
 
@@ -13,7 +13,7 @@ interface HistoryStore {
 const stores = new Map<string, HistoryStore>();
 
 // localStorage is the store itself, so other tabs' writes show up too. Reading it means pulling
-// a string of up to a few MB, too much to do on every render of the top bar. So while anyone is
+// a string of up to a few MB, too much to do on every render of the toolbar. So while anyone is
 // subscribed, the parsed list is served from memory and only refreshed by our own commits, other
 // tabs' storage events, and the first subscribe (which catches writes made while nobody listened).
 function createStore(key: string): HistoryStore {
@@ -71,18 +71,18 @@ function storeFor(key: string): HistoryStore {
   return store;
 }
 
-export const saveToHistory = (entry: HistoryEntry, key: string = HISTORY_STORAGE_KEY) => {
+export const saveToHistory = (entry: HistoryEntry, key: string) => {
   const store = storeFor(key);
   store.commit(upsertEntry(store.getSnapshot(), entry));
 };
-export const removeFromHistory = (id: string, key: string = HISTORY_STORAGE_KEY) => {
+export const removeFromHistory = (id: string, key: string) => {
   const store = storeFor(key);
   store.commit(store.getSnapshot().filter((e) => e.id !== id));
 };
-export const clearHistory = (key: string = HISTORY_STORAGE_KEY) => storeFor(key).commit([]);
+export const clearHistory = (key: string) => storeFor(key).commit([]);
 
 /** Newest first. */
-export function useHistoryEntries(key: string = HISTORY_STORAGE_KEY): HistoryEntry[] {
+export function useHistoryEntries(key: string): HistoryEntry[] {
   const store = storeFor(key);
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
 }
@@ -117,7 +117,7 @@ export function draftEntry(s: SessionState): DraftEntry | null {
 }
 
 /** Keeps the history entry of the current session up to date with its latest draft. */
-export function useRecordHistory(state: SessionState, key: string = HISTORY_STORAGE_KEY): void {
+export function useRecordHistory(state: SessionState, key: string): void {
   // draftEntry parses the whole SLA, and the provider also re-renders for changes (turn polls,
   // settings, view requests) that can't affect the entry.
   const entry = useMemo(

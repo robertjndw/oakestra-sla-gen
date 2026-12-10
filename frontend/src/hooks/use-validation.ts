@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { validate } from "@/lib/api";
 import { VALIDATE_DEBOUNCE_MS } from "@/lib/constants";
 import { errorPosition } from "@/lib/json-paths";
 import { isRecord } from "@/lib/storage";
 import type { Sla } from "@/lib/types";
+import { usePlaygroundApi } from "./use-playground-api";
 
 export type ValidationStatus = "idle" | "checking" | "valid" | "invalid" | "parse-error";
 
@@ -34,7 +34,7 @@ function tryParse(text: string): { sla: Sla } | { error: ParseError } {
     if (!isRecord(data)) {
       return { error: { message: "An SLA must be a JSON object", line: 1, column: null } };
     }
-    return { sla: data as Sla };
+    return { sla: data };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     const { line, column } = errorPosition(message, text);
@@ -52,6 +52,7 @@ export function useValidation(
   /** True for a fresh conversation, so the previous session's SLA is not shown as a fallback. */
   forgetLast: boolean = false,
 ): ValidationResult {
+  const { validate } = usePlaygroundApi();
   const trusted = text.trim() !== "" && text === trustedText;
   const parsed = useMemo(() => (text.trim() ? tryParse(text) : null), [text]);
   const parsedSla = parsed && "sla" in parsed ? parsed.sla : null;
@@ -70,7 +71,7 @@ export function useValidation(
     const timer = setTimeout(() => {
       setSettledText(text);
       if (!parsedSla) return;
-      validate(parsedSla).then((res) => {
+      void validate(parsedSla).then((res) => {
         if (cancelled) return;
         const errors =
           res.status === 200
@@ -83,7 +84,7 @@ export function useValidation(
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [text, parsedSla, skip]);
+  }, [text, parsedSla, skip, validate]);
 
   const sla = parsedSla ?? (forgetLast ? null : lastSla);
   if (!text.trim()) return { status: "idle", errors: NO_ERRORS, parseError: null, sla };

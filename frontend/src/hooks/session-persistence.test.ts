@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { SESSION_STORAGE_KEY, SETTINGS_STORAGE_KEY } from "@/lib/constants";
 import type { Sla } from "@/lib/types";
 import { fromSnapshot, isSettings, restoreSession, toSnapshot } from "./session-persistence";
 import {
@@ -10,6 +9,8 @@ import {
   type SessionAction,
   type SessionState,
 } from "./use-session";
+
+const SESSION_STORAGE_KEY = "test.session";
 
 const sla: Sla = { applications: [{ application_name: "a", microservices: [{ microservice_name: "web" }] }] };
 const run = (state: SessionState, ...actions: SessionAction[]) => actions.reduce(sessionReducer, state);
@@ -132,20 +133,19 @@ describe("history seed", () => {
 });
 
 describe("restoreSession", () => {
-  it("starts fresh with the saved settings", () => {
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(custom));
-    expect(restoreSession()).toEqual({ ...initialState(), settings: custom });
+  // The settings are a preference, validated with isSettings when read (see below).
+  it("starts fresh with the given settings", () => {
+    expect(restoreSession(SESSION_STORAGE_KEY, custom)).toEqual({ ...initialState(), settings: custom });
   });
 
-  it("ignores invalid settings and snapshots", () => {
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ...custom, maxRetries: 99 }));
+  it("ignores invalid snapshots", () => {
     sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ ...toSnapshot(withDraft()), version: 0 }));
-    expect(restoreSession()).toEqual(initialState());
+    expect(restoreSession(SESSION_STORAGE_KEY, initialState().settings)).toEqual(initialState());
   });
 
   it("brings back the tab's session", () => {
     sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(toSnapshot(withDraft())));
-    expect(restoreSession().sessionId).toBe("s1");
+    expect(restoreSession(SESSION_STORAGE_KEY, initialState().settings).sessionId).toBe("s1");
   });
 });
 

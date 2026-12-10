@@ -31,13 +31,12 @@ uv run oakestra-sla-gen "a single nginx web server on port 80 with 1 cpu and 512
 - **Edit existing SLAs** - start from an SLA you already have and change it in plain language.
 - **Image checks** - container images are looked up in their registry, so hallucinated image
   names are caught.
-- **Browser playground** - chat with the model, see the services on a map, edit the JSON by
-  hand with live validation, and reopen past SLAs from the history.
+- **Playground in the Oakestra dashboard** - chat with the model, see the services on a map,
+  edit the JSON by hand with live validation, reopen past SLAs from the history, and deploy the
+  result as a new application or add its services to an existing one.
 - **Any OpenAI-compatible LLM** - works with local models via LM Studio as well as hosted APIs.
 - **CLI, HTTP API or Oakestra addon** - use it from a terminal or a script, or deploy it next
   to your root orchestrator.
-- **Dashboard UI addon** - the playground also runs inside the Oakestra dashboard, where it can
-  deploy a generated SLA as a new application or add generated services to an existing one.
 
 ## Contents
 
@@ -56,11 +55,13 @@ uv run oakestra-sla-gen "a single nginx web server on port 80 with 1 cpu and 512
 ## Requirements
 
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/) for the CLI and API, or Docker to run the
-  API and playground without a local Python setup
+  API without a local Python setup
 - An OpenAI-compatible LLM endpoint. The defaults target a local
   [LM Studio](https://lmstudio.ai) server at `http://127.0.0.1:1234/v1` running
   `qwen/qwen3.8-27b`; see [Configuration](#configuration) to point it elsewhere.
-- Node.js 24 and [pnpm](https://pnpm.io), only to work on the playground frontend
+- The [Oakestra dashboard](https://github.com/oakestra/dashboard-v2) for the playground, which
+  is a dashboard UI addon
+- Node.js 24 and [pnpm](https://pnpm.io), only to work on the playground addon
 
 ## Quick start
 
@@ -73,11 +74,8 @@ uv sync
 uv run oakestra-sla-gen "a single nginx web server on port 80 with 1 cpu and 512MB memory"
 ```
 
-Prefer a browser? Start the [playground](#playground) with Docker, no Python needed:
-
-```sh
-docker compose up --build    # API on :8000, playground on http://localhost:8080
-```
+Prefer a browser? The [playground](#playground) runs inside the Oakestra dashboard, see
+[Dashboard UI addon](#dashboard-ui-addon).
 
 ## Usage
 
@@ -207,7 +205,8 @@ The SLA doesn't have to be valid: if it fails validation, the problems are hande
 to fix. Fields the generator can't represent (`connectivity`, latency or geo constraints,
 `bandwidth_in`, `added_files`, ...) are dropped, and the model is told which ones so it can ask
 about those that change behavior. The uploaded `customerID` is kept unless you set
-`--customer-id`, `customer_id` or the playground's Customer ID explicitly. SLAs are capped at
+`--customer-id` or `customer_id` explicitly. The playground sets it to your organization
+(or to its Customer ID setting for a login without one). SLAs are capped at
 64,000 characters.
 
 The playground tells uploads apart by content: a JSON object without a `services` key is an
@@ -264,9 +263,9 @@ curl -X POST localhost:8000/generate -H 'content-type: application/json' \
 ## Playground
 
 The playground is a browser UI for the same draft-and-answer loop as the CLI's interactive
-mode. The quickest way to run it is `docker compose up --build` and then
-<http://localhost:8080> (see [Docker](#docker)). To run it from source, see
-[Frontend](#frontend).
+mode. It runs inside the [Oakestra dashboard](https://github.com/oakestra/dashboard-v2) as a UI
+addon: see [Dashboard UI addon](#dashboard-ui-addon) to deploy it, and
+[Developing the addon](#developing-the-addon) to run it from source.
 
 ![The playground before the first message, with example prompts to start from](docs/images/playground-empty.png)
 
@@ -289,24 +288,26 @@ mode. The quickest way to run it is `docker compose up --build` and then
 - **Earlier drafts** - pick one from the draft menu in the right pane's header, or click its
   heading in the conversation, to see it read-only in both views. **Restore this draft** makes
   it your working copy. The model keeps refining from its latest draft either way.
-- **Settings (top bar)** - attempts per round, the customer ID and whether to check that
-  images exist. They lock once a session starts; **New session** unlocks them. The model and
-  output method are server settings, see [HTTP API](#http-api).
-- **History (top bar)** - keeps the latest draft of each session (with your hand edits) in the
+- **Settings (page toolbar)** - attempts per round and whether to check that images exist.
+  The customer ID is your organization; only a login without one gets a Customer ID setting.
+  They lock once a session starts; **New session**
+  unlocks them. The model and output method are server settings, see [HTTP API](#http-api).
+- **History (page toolbar)** - keeps the latest draft of each session (with your hand edits) in the
   browser's local storage, up to 20 entries. Opening one starts a new session from that SLA,
   because server sessions expire after an hour. Entries can be copied, downloaded or deleted.
   Nothing leaves the browser, but any secrets in the SLAs are stored there until you delete them.
 
-The settings, the current conversation and the width of the two panes also survive a page
-reload. The UI follows the system's light or dark mode.
+The last chosen settings, the Visual or Code view and the width of the two panes are saved as
+your dashboard preferences. The current conversation survives a reload of the tab. The
+playground follows the dashboard's light or dark theme.
 
 ![The code view showing the editable SLA JSON for the same draft](docs/images/playground-code.png)
 
 <details>
 <summary>Playground endpoints</summary>
 
-`serve` always includes these. The API doesn't serve any HTML; the UI is the separate
-[frontend](#frontend).
+`serve` always includes these. The API doesn't serve any HTML; the UI is the
+[dashboard UI addon](#dashboard-ui-addon) in `frontend/`.
 
 | Endpoint | Description |
 |---|---|
@@ -339,17 +340,16 @@ oldest evicted first.
 
 ### Docker
 
-`compose.yaml` builds two images: the HTTP server with the playground API enabled (`sla-gen`,
-port 8000) and the playground UI (`frontend`, port 8080).
+`compose.yaml` builds the HTTP server with the playground API enabled (`sla-gen`, port 8000).
+The playground itself is a [dashboard UI addon](#dashboard-ui-addon).
 
 ```sh
-docker compose up --build              # API on :8000, playground on http://localhost:8080
-PORT=9000 FRONTEND_PORT=9080 docker compose up --build    # if the ports are taken on the host
+docker compose up --build              # API on :8000
+PORT=9000 docker compose up --build    # if the port is taken on the host
 ```
 
-Prebuilt images for amd64 and arm64 are published to `ghcr.io/robertjndw/oakestra-sla-gen`,
-`ghcr.io/robertjndw/oakestra-sla-gen-frontend` and, for the
-[dashboard UI addon](#dashboard-ui-addon), `ghcr.io/robertjndw/oakestra-sla-gen-addon-ui`:
+Prebuilt images for amd64 and arm64 are published to `ghcr.io/robertjndw/oakestra-sla-gen` and,
+for the [dashboard UI addon](#dashboard-ui-addon), `ghcr.io/robertjndw/oakestra-sla-gen-addon-ui`:
 `latest` from `main`, plus a version tag for each `v*` git tag.
 
 The LLM isn't part of the container. By default it talks to LM Studio on the Docker host at
@@ -367,16 +367,16 @@ somewhere else.
 The server can run as an
 [Oakestra addon](https://github.com/oakestra/oakestra/tree/develop/addons_engine): the root
 orchestrator's addons engine runs the container next to the control plane, on the `oakestra`
-Docker network. `oakestra-addon.json` is the marketplace entry for it. It defines three
-services: `sla_gen` (the API, port 8000), `sla_gen_frontend` (the standalone playground UI,
-port 8080) and `sla_gen_ui` (the [dashboard UI addon](#dashboard-ui-addon), no host port), plus
-the `ui` block that points the dashboard at `sla_gen_ui`.
+Docker network. `oakestra-addon.json` is the marketplace entry for it. It defines two
+services, `sla_gen` (the API, port 8000) and `sla_gen_ui` (the
+[dashboard UI addon](#dashboard-ui-addon), no host port), plus the `ui` block that points the
+dashboard at `sla_gen_ui`.
 
 > [!IMPORTANT]
 > Support for UI addons in the addons engine is new. A marketplace without it doesn't know the
 > `ui` block and rejects the entry with HTTP 422 (`ui: Unknown field.`). In that case, remove
 > the `ui` block and the `sla_gen_ui` service from your copy of `oakestra-addon.json` before
-> registering it. The API and the standalone playground work without them.
+> registering it. The API works without them, but there is no playground then.
 
 1. **Check `environment` in `oakestra-addon.json`.** The addons engine starts the container
    with plain `docker run` options and can't add `extra_hosts`, so on Linux
@@ -386,12 +386,12 @@ the `ui` block that points the dashboard at `sla_gen_ui`.
    their own but don't route `172.17.0.1` to the host, so there use
    `http://host.docker.internal:1234/v1`. For an LLM elsewhere, use its real address.
 
-   The frontend's `API_UPSTREAM` must reach the API container. The addons engine names
+   The `API_UPSTREAM` of `sla_gen_ui` must reach the API container. The addons engine names
    containers `root_<service_name>` and puts them on the `oakestra` network, so the default is
    `http://root_sla_gen:8000`. If your setup names them differently, use
    `http://172.17.0.1:8000` instead, which works because the API publishes host port 8000.
-2. **Register it with the marketplace.** It moves from `under_review` to `approved` once all
-   three images are pulled, so the GHCR packages have to be public (or the root orchestrator
+2. **Register it with the marketplace.** It moves from `under_review` to `approved` once both
+   images are pulled, so the GHCR packages have to be public (or the root orchestrator
    host has to be logged in to GHCR). One image that can't be pulled keeps the whole entry from
    being approved.
 
@@ -410,12 +410,12 @@ the `ui` block that points the dashboard at `sla_gen_ui`.
 The Addons pages of the [Oakestra dashboard](https://github.com/oakestra/dashboard-v2)
 can do the same (register, install, disable and remove), as can the older addons dashboard on
 port 11103. The addons monitor polls every 30 seconds
-by default, after which the API is at `http://<root-orchestrator>:8000` and the playground at
-`http://<root-orchestrator>:8080`.
+by default, after which the API is at `http://<root-orchestrator>:8000` and the playground in
+the dashboard.
 
 In `ports`, the key is the container port and the value is the host port (the Docker SDK's
 convention; the dashboard's form labels them the other way round), so change the value to move
-it off 8000 or 8080.
+it off 8000.
 
 > [!WARNING]
 > Marketplace entries are stored and shown in plain text. Don't put a real API key in
@@ -423,7 +423,7 @@ it off 8000 or 8080.
 
 ### Dashboard UI addon
 
-The playground can also run inside the
+The playground runs inside the
 [Oakestra dashboard](https://github.com/oakestra/dashboard-v2) as a UI addon. The
 dashboard downloads it at runtime and renders it in its own page, with its theme, sidebar and
 login, so there is no second web app to open.
@@ -448,8 +448,9 @@ It adds:
   `/addons/sla-generator/applications/<id>` (it's disabled while the model is working).
 
 The generator never sets `arch`, which Oakestra needs for unikernel services, so Deploy and Add
-services refuse a unikernel until you add it in the code view. History, settings and drafts
-are kept in the browser per organization and user.
+services refuse a unikernel until you add it in the code view. The history and the current
+conversation are kept in the browser per organization and user; settings, view and pane width
+are dashboard preferences of the user.
 
 ![The Generate service tab on an application's detail page](docs/images/dashboard-addon-tab.png)
 
@@ -457,11 +458,11 @@ are kept in the browser per organization and user.
 <summary>How it fits together</summary>
 
 The addon is a [Module Federation](https://module-federation.io) remote built with the
-dashboard's `@oakestra/dashboard-sdk`. It's the same source as the standalone playground in
-`frontend/src`, built a second time by the package in `frontend/addon/`. The dashboard shares
-React, React Router, TanStack Query and its UI library with the addon, and passes it the
-current user, the Oakestra API client and its toasts. Everything else, like the theme
-switching, comes from the dashboard's page itself.
+dashboard's `@oakestra/dashboard-sdk` from the package in `frontend/`, and drawn with the
+dashboard's own components (`@oakestra/ui`). The dashboard shares React, React Router, TanStack
+Query and its UI library with the addon, and passes it the current user, the Oakestra API
+client, an authenticated client for the addon's own backend, preferences and its toasts.
+Everything else, like the theme switching, comes from the dashboard's page itself.
 
 The addon UI ships as its own image, `oakestra-sla-gen-addon-ui`: nginx on port 80 serving the
 build. The dashboard finds it by host name, `addonui-sla-generator`, and proxies
@@ -503,15 +504,17 @@ so the playground starts its turns with `Prefer: respond-async` and polls for th
 > addon with the dashboard's development stack below, whose mock addons manager does the same
 > job.
 >
-> `/ui-addons` only lists `active` addons. If `sla_gen` or `sla_gen_frontend` fails to start,
-> for example because host port 8000 or 8080 is taken, the addon is only partially active and
-> the dashboard hides its UI even though `sla_gen_ui` runs.
+> `/ui-addons` only lists `active` addons. If `sla_gen` fails to start, for example because
+> host port 8000 is taken, the addon is only partially active and the dashboard hides its UI
+> even though `sla_gen_ui` runs.
 
 > [!WARNING]
 > `/addon-assets/` is public on the dashboard, so the sla-gen API behind it can be reached
-> without logging in to the dashboard, the same as the standalone playground. The dashboard
-> doesn't hand an addon the user's token to forward. If you don't want anyone who can reach the
-> dashboard to use your LLM, restrict access to the dashboard at the network level.
+> without logging in to the dashboard. The playground sends the user's Oakestra token with its
+> requests (the dashboard attaches it to `/addon-assets/sla-generator/api/`), and the addon's
+> nginx passes it on, but the sla-gen API doesn't check it yet. Until it does, restrict access
+> to the dashboard at the network level if you don't want anyone who can reach it to use your
+> LLM. Port 8000 of the API is published on the host as well.
 
 #### Trying it with the dashboard's dev stack
 
@@ -528,7 +531,7 @@ Oakestra/
 
 The dashboard's `compose.dev.yml` runs the real dashboard image against a mock
 system-manager and a mock addons manager. The mock doesn't start addon containers, so
-`frontend/addon/compose.dashboard.yml` starts the addon UI and the sla-gen API on the
+`frontend/compose.dashboard.yml` starts the addon UI and the sla-gen API on the
 dashboard's network. Start the dashboard first:
 
 ```sh
@@ -536,7 +539,7 @@ dashboard's network. Start the dashboard first:
 docker compose -f compose.dev.yml up --build -d
 
 # From this repository
-NODE_AUTH_TOKEN=$(gh auth token) docker compose -f frontend/addon/compose.dashboard.yml up --build -d
+NODE_AUTH_TOKEN=$(gh auth token) docker compose -f frontend/compose.dashboard.yml up --build -d
 
 # Tell the mock addons manager the addon is installed and enabled
 curl -X PUT http://localhost:11101/__test/addons/sla-generator \
@@ -546,8 +549,7 @@ curl -X PUT http://localhost:11101/__test/addons/sla-generator \
 
 Open <http://localhost:8080>, log in as `Admin` / `Admin` and pick **SLA generator** in the
 sidebar. The API uses the same LLM settings as [Docker](#docker) (`OPENAI_BASE_URL` and the
-rest, LM Studio on the host by default). Port 8080 is the same one this repository's own
-`compose.yaml` uses, so stop that first.
+rest, LM Studio on the host by default).
 
 Stop the addon before the dashboard, otherwise the dashboard's `down` can't remove its network.
 
@@ -556,8 +558,9 @@ addon containers aren't running and nginx returned a 502 page instead.
 
 #### Developing the addon
 
-The addon depends on `@oakestra/dashboard-sdk` and `@oakestra/ui`, which are published to
-GitHub Packages, not npmjs. `frontend/addon/.npmrc` points the `@oakestra` scope there, but
+The addon depends on `@oakestra/dashboard-sdk`, `@oakestra/ui`, `@oakestra/api` and
+`@oakestra/eslint-config`, which are published to GitHub Packages, not npmjs.
+`frontend/.npmrc` points the `@oakestra` scope there, but
 GitHub Packages wants a token even for public packages, and pnpm ignores tokens in a repository's
 `.npmrc`. Add a token with `read:packages` to your global pnpm config once, for example the
 one from `gh`:
@@ -566,11 +569,10 @@ one from `gh`:
 pnpm config set --global //npm.pkg.github.com/:_authToken "$(gh auth token)"
 ```
 
-Then install the frontend, then the addon (the addon takes React from `frontend/node_modules`):
+Then install it:
 
 ```sh
 pnpm --dir frontend install
-pnpm --dir frontend/addon install
 ```
 
 For a fast loop, run the API, the addon's dev server and the dashboard's dev server against its
@@ -578,20 +580,20 @@ in-browser mock API:
 
 ```sh
 uv run oakestra-sla-gen serve       # API on http://127.0.0.1:8000
-pnpm --dir frontend/addon dev       # addon on http://localhost:5180
+pnpm --dir frontend dev             # addon on http://localhost:5180
 pnpm --dir ../dashboard-v2 dev:mock # dashboard on http://localhost:5173
 ```
 
 Then open
 <http://localhost:5173/?addon-override=sla-generator=http://localhost:5180/mf-manifest.json> and
 log in as `Admin` / `Admin`. The override only works in the dashboard's development build. The
-addon's dev server proxies `/api` to the API itself. Both dev servers want port 5173, so don't
-run the standalone playground's `pnpm --dir frontend dev` at the same time.
+addon's dev server proxies `/api` to the API itself. `frontend/index.html` is only a note: the
+addon has no page of its own outside the dashboard.
 
 The Vite dev proxy has no timeout, so this loop never hits the dashboard's 60-second limit.
 Check long turns in the dev stack above.
 
-Other scripts in `frontend/addon/`: `build`, `typecheck` and `test`. `build` fails if the
+Other scripts in `frontend/`: `build`, `lint`, `typecheck` and `test`. `build` fails if the
 emitted CSS has a class without the addon's prefix (see [Frontend](#frontend)).
 
 To build the image yourself, pass the token in as a build secret:
@@ -599,12 +601,12 @@ To build the image yourself, pass the token in as a build secret:
 ```sh
 NODE_AUTH_TOKEN=$(gh auth token) docker buildx build \
   --secret id=node_auth_token,env=NODE_AUTH_TOKEN \
-  -f frontend/addon/Dockerfile -t oakestra-sla-gen-addon-ui frontend
+  -f frontend/Dockerfile -t oakestra-sla-gen-addon-ui frontend
 ```
 
-To move to a newer SDK, bump the `@oakestra/*` versions in `frontend/addon/package.json`. pnpm
+To move to a newer SDK, bump the `@oakestra/*` versions in `frontend/package.json`. pnpm
 holds back versions published less than a day ago; when you install one anyway it adds it to
-`minimumReleaseAgeExclude` in `frontend/addon/pnpm-workspace.yaml`, so commit that file too.
+`minimumReleaseAgeExclude` in `frontend/pnpm-workspace.yaml`, so commit that file too.
 
 The dashboard takes the addon's version from the addons manager's list, not from the build,
 and offers open dashboards a reload when it changes. With the mock
@@ -655,39 +657,25 @@ validation and the `sla_flawed_*` ones must fail it.
 
 ### Frontend
 
-The playground UI lives in `frontend/`: Vite, React 19, TypeScript, Tailwind, shadcn/ui,
-React Flow and CodeMirror. To run it against a local API:
+The playground is the dashboard UI addon in `frontend/`: Vite, React 19, TypeScript, the
+dashboard's `@oakestra/ui` components and Tailwind theme, and CodeMirror. It has no page of its
+own; run it inside the dashboard as described in [Developing the addon](#developing-the-addon).
+`src/lib` holds the SLA logic (parsing, validation display, history, the API calls) as plain
+modules with their tests, `src/components` the conversation and output panes, `src/playground`
+the frame around them, and `src/deploy`, `src/generate` and `src/contributions` what the addon
+adds to the dashboard.
 
-```sh
-uv run oakestra-sla-gen serve    # API on http://127.0.0.1:8000
-pnpm --dir frontend install
-pnpm --dir frontend dev          # then open http://localhost:5173
-```
+Calls to the API go through the dashboard's client for the addon's backend
+(`useAddonClient()`), which sends them to `/addon-assets/sla-generator/api/...` with the user's
+token. The addon's nginx container serves the build on port 80 and proxies `/api/*` to the API
+with the prefix stripped (`API_UPSTREAM`, set at runtime).
 
-The dev server proxies `/api` to `127.0.0.1:8000`. Other scripts, run from `frontend/` (or
-with `pnpm --dir frontend`): `build`, `lint`, `typecheck` and `test`.
-
-In production it runs as an nginx container on port 8080 that serves the build and proxies
-`/api/*` to the API with the prefix stripped. The upstream is set at runtime with
-`API_UPSTREAM`, so the browser only ever talks to one origin.
-
-Every Tailwind class carries the prefix `slagen:` (`slagen:flex slagen:hover:bg-muted`),
-because the same components also run inside the dashboard as the
-[UI addon](#dashboard-ui-addon). There an unprefixed class could restyle the dashboard's own
-markup, and the addon build refuses CSS with one. `cn()` and `components.json` know the prefix,
-so `shadcn add` and class merging work as usual. A few related rules:
-
-- Don't write global CSS. Define a class with `@utility` in `src/styles/shared.css` and use
-  it with the prefix.
-- Don't import third-party stylesheets into the bundle. React Flow's is injected at runtime by
-  `src/components/output/xyflow-styles.ts` for this reason.
-- Read Tailwind theme variables through `--theme()` rather than `var(--radius-md)`: with a
-  prefix they are named `--slagen-*`.
-
-`pnpm check:classes` lists any class that is missing the prefix. Running
-`node scripts/prefix-classes.mts` without `--check` adds the prefix where it can and reports
-what it left alone.
+Every Tailwind class carries the prefix `slagen:` (`slagen:flex slagen:hover:bg-muted`). The
+addon's CSS loads next to the dashboard's, and an unprefixed class could restyle the
+dashboard's own markup, so the build refuses CSS with one and `pnpm lint` flags classes the
+dashboard's style rules don't allow. Colors come from the dashboard's tokens only (`bg-muted`,
+`text-destructive`, `var(--success)` in the CodeMirror theme), so the addon follows its theme.
 
 CI runs all of the checks above (except the `llm` tests) on pull requests and pushes to `main`,
-checks and builds the dashboard addon against the published `@oakestra/*` packages, then
-builds the three images and publishes them from `main` and `v*` tags.
+checks the dashboard addon against the published `@oakestra/*` packages, then builds the two
+images and publishes them from `main` and `v*` tags.

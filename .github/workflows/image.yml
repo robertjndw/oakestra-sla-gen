@@ -21,23 +21,6 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run pytest
 
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: frontend/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
-      - name: Frontend checks
-        working-directory: frontend
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm lint
-          pnpm check:classes
-          pnpm typecheck
-          pnpm test
-
   # The addon's @oakestra/* dependencies come from GitHub Packages, which needs a token even for
   # public packages. pnpm only reads it from the user npmrc, which setup-node writes.
   addon:
@@ -48,29 +31,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
-          package_json_file: frontend/addon/package.json
-      - uses: actions/setup-node@v6
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://npm.pkg.github.com
           scope: "@oakestra"
           cache: pnpm
-          cache-dependency-path: |
-            frontend/pnpm-lock.yaml
-            frontend/addon/pnpm-lock.yaml
-      # The addon resolves react and friends from frontend/node_modules.
-      - name: Install frontend
-        working-directory: frontend
-        run: pnpm install --frozen-lockfile
-      # No build here: the addon image in the build job runs the same pnpm build.
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      # No build here: the addon image in the build job runs the same pnpm build, and fails on
+      # a class the addon's Tailwind prefix doesn't cover.
       - name: Addon checks
-        working-directory: frontend/addon
+        working-directory: frontend
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           pnpm install --frozen-lockfile
+          pnpm lint
           pnpm typecheck
           pnpm test
 
@@ -92,9 +71,6 @@ jobs:
             image: oakestra-sla-gen
           - context: frontend
             file: frontend/Dockerfile
-            image: oakestra-sla-gen-frontend
-          - context: frontend
-            file: frontend/addon/Dockerfile
             image: oakestra-sla-gen-addon-ui
             packages: true
     steps:

@@ -1,10 +1,10 @@
 import { useCallback, useReducer, useRef } from "react";
-import { deleteSession, runTurn } from "@/lib/api";
 import type { SessionResult } from "@/lib/api";
 import type { QuestionAnswer } from "@/lib/answers";
 import { DEFAULT_SETTINGS } from "@/lib/constants";
 import { describeChanges, diffSlas, firstDraftLine, slaText } from "@/lib/sla";
 import type { Attempt, Clarification, InputFile, Settings, Sla } from "@/lib/types";
+import { usePlaygroundApi } from "./use-playground-api";
 
 /** What the user did with a question list when it was closed. */
 export interface FrozenAnswers {
@@ -486,6 +486,7 @@ export function useSessionController(
   init: () => SessionState = initialState,
   { fixedCustomerId = null, seed = null }: SessionOptions = {},
 ): SessionApi {
+  const { runTurn, deleteSession } = usePlaygroundApi();
   const [state, dispatch] = useReducer(sessionReducer, undefined, init);
   const tokenRef = useRef(0);
   const { sessionId, turnRunning, settings } = state;
@@ -525,7 +526,7 @@ export function useSessionController(
       );
       dispatch({ type: "response", token, res, first, message, file: opts.file });
     },
-    [turnRunning, sessionId, settings, fixedCustomerId],
+    [turnRunning, sessionId, settings, fixedCustomerId, runTurn],
   );
 
   const send = useCallback(
@@ -564,7 +565,7 @@ export function useSessionController(
       if (sessionId) void deleteSession(sessionId);
       dispatch({ type: "open-history", token, title: entry.title, sla: entry.sla });
     },
-    [sessionId],
+    [sessionId, deleteSession],
   );
 
   const newSession = useCallback(() => {
@@ -572,7 +573,7 @@ export function useSessionController(
     const token = ++tokenRef.current;
     if (sessionId) void deleteSession(sessionId);
     dispatch({ type: "new-session", token });
-  }, [sessionId, seed, openFromHistory]);
+  }, [sessionId, seed, openFromHistory, deleteSession]);
 
   return {
     state,

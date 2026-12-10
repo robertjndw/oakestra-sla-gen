@@ -1,0 +1,16 @@
+/*
+ * Utilities only: the shell already loaded Tailwind's reset and the token values, and a second
+ * preflight would reset the shell's styles once the addon loads.
+ *
+ * Every class carries the prefix (slagen, then the variants and the utility). This stylesheet loads after the
+ * shell's, so an unprefixed utility generated here could beat the shell's own classes, and Tailwind
+ * also picks up class-like words in comments. The prefix must equal `prefix` in vite.config.ts.
+ *
+ * addon-theme.css is Tailwind's theme without its colour palette, heavy shadows and oversized
+ * text, so only the dashboard's tokens from theme.css are there to pick from.
+ */
+@import '@oakestra/ui/addon-theme.css' layer(theme) prefix(slagen);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import '@oakestra/ui/theme.css';
+
+@source './';
