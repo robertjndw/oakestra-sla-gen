@@ -1,67 +1,72 @@
+import { createFakeBackend, json, type FakeBackend, type FakeRouteHandler } from "@oakestra/dashboard-sdk/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  answerSession,
-  fetchTurnProgress,
-  newTurnId,
-  runTurn,
-  setApiBase,
-  startSession,
-  validate,
-  type SessionResult,
-} from "./api";
-import { API_PREFIX, DEFAULT_SETTINGS, TURN_POLL_GIVE_UP_MS, TURN_POLL_INTERVAL_MS } from "./constants";
+import { addonClient } from "@/test/utils";
+import { createPlaygroundApi, newTurnId, type PlaygroundApi, type SessionResult } from "./api";
+import { DEFAULT_SETTINGS, TURN_POLL_GIVE_UP_MS, TURN_POLL_INTERVAL_MS } from "./constants";
+
+const networkFailure = () => {
+  throw new TypeError("Failed to fetch");
+};
+
+function apiFor(backend: FakeBackend): PlaygroundApi {
+  return createPlaygroundApi(addonClient(backend));
+}
+
+const bodies = (backend: FakeBackend) => backend.calls.map((call) => call.body);
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("api", () => {
   it("reports a network failure as status 0", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
-    expect(await validate({})).toEqual({ status: 0, body: { detail: "Failed to fetch" } });
+    const api = apiFor(createFakeBackend({ "POST /validate": networkFailure }));
+    const res = await api.validate({});
+    expect(res.status).toBe(0);
+    expect(res.body.detail).toMatch(/Could not reach the .* backend/);
   });
 
   it("survives a non-JSON error page", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response("<html>500</html>", { status: 500, statusText: "Server Error" })),
+    const api = apiFor(
+      createFakeBackend({ "POST /playground/sessions/:id/answer": () => new Response("<html>500</html>", { status: 500 }) }),
     );
-    expect(await answerSession("id", "hi")).toEqual({ status: 500, body: { detail: "Server Error" } });
+    const res = await api.answerSession("id", "hi");
+    expect(res.status).toBe(500);
+    expect(res.body.detail).toMatch(/backend ran into an error/);
+  });
+
+  it("passes a JSON error body through with its status", async () => {
+    const api = apiFor(
+      createFakeBackend({ "POST /playground/sessions/:id/answer": () => json({ detail: "busy" }, { status: 409 }) }),
+    );
+    expect(await api.answerSession("id", "hi")).toEqual({ status: 409, body: { detail: "busy" } });
   });
 
   it("treats a proxy gateway error as an unreachable API", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response("<html>502</html>", { status: 502, statusText: "Bad Gateway" })),
+    const api = apiFor(
+      createFakeBackend({ "POST /playground/sessions/:id/answer": () => new Response("<html>502</html>", { status: 502 }) }),
     );
-    expect((await answerSession("id", "hi")).status).toBe(0);
+    expect((await api.answerSession("id", "hi")).status).toBe(0);
   });
 
-  it("sends snake_case settings under the /api prefix", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(JSON.stringify({ session_id: "s" }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    await startSession({ ...DEFAULT_SETTINGS, customerId: "  " }, "desc", {
+  it("sends snake_case settings to the sessions route", async () => {
+    const backend = createFakeBackend({ "POST /playground/sessions": () => json({ session_id: "s" }) });
+    await apiFor(backend).startSession({ ...DEFAULT_SETTINGS, customerId: "  " }, "desc", {
       name: "compose.yaml",
       text: "services: {}",
       kind: "compose",
     });
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/api/playground/sessions");
-    expect(JSON.parse(init.body)).toEqual({
-      max_retries: 3,
-      check_images: true,
-      description: "desc",
-      compose: "services: {}",
-    });
+    expect(backend.calls).toEqual([
+      {
+        method: "POST",
+        path: "/playground/sessions",
+        body: { max_retries: 3, check_images: true, description: "desc", compose: "services: {}" },
+      },
+    ]);
   });
 
   it("sends an uploaded SLA under the sla key", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(JSON.stringify({ session_id: "s" }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    await startSession(DEFAULT_SETTINGS, "", { name: "sla.json", text: "{}", kind: "sla" });
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const backend = createFakeBackend({ "POST /playground/sessions": () => json({ session_id: "s" }) });
+    await apiFor(backend).startSession(DEFAULT_SETTINGS, "", { name: "sla.json", text: "{}", kind: "sla" });
+    const body = bodies(backend)[0] as Record<string, unknown>;
     expect(body.sla).toBe("{}");
     expect(body).not.toHaveProperty("compose");
     // Left out so the server can keep the uploaded SLA's own customerID.
@@ -69,39 +74,37 @@ describe("api", () => {
   });
 
   it("sends a customer id only when one is set", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(JSON.stringify({ session_id: "s" }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    await startSession({ ...DEFAULT_SETTINGS, customerId: " acme " }, "desc");
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).customer_id).toBe("acme");
+    const backend = createFakeBackend({ "POST /playground/sessions": () => json({ session_id: "s" }) });
+    await apiFor(backend).startSession({ ...DEFAULT_SETTINGS, customerId: " acme " }, "desc");
+    expect((bodies(backend)[0] as Record<string, unknown>).customer_id).toBe("acme");
   });
 
   it("sends a turn id only when one is given", async () => {
-    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response("{}", { status: 200 })));
-    vi.stubGlobal("fetch", fetchMock);
-    await startSession(DEFAULT_SETTINGS, "desc", null, "turn-1234");
-    await answerSession("s", "x", "turn-5678");
-    await answerSession("s", "x");
-    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
-    expect(bodies[0].turn_id).toBe("turn-1234");
-    expect(bodies[1]).toEqual({ text: "x", turn_id: "turn-5678" });
-    expect(bodies[2]).toEqual({ text: "x" });
+    const backend = createFakeBackend({
+      "POST /playground/sessions": () => json({}),
+      "POST /playground/sessions/:id/answer": () => json({}),
+    });
+    const api = apiFor(backend);
+    await api.startSession(DEFAULT_SETTINGS, "desc", null, "turn-1234");
+    await api.answerSession("s", "x", "turn-5678");
+    await api.answerSession("s", "x");
+    const sent = bodies(backend) as Record<string, unknown>[];
+    expect(sent[0]?.turn_id).toBe("turn-1234");
+    expect(sent[1]).toEqual({ text: "x", turn_id: "turn-5678" });
+    expect(sent[2]).toEqual({ text: "x" });
   });
 
   it("polls a turn's progress with a GET", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(JSON.stringify({ attempts: [{ attempt: 1, errors: ["e"] }] }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const res = await fetchTurnProgress("t/1");
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/playground/turns/t%2F1");
-    expect(fetchMock.mock.calls[0][1].method).toBe("GET");
+    const backend = createFakeBackend({
+      "GET /playground/turns/:id": () => json({ attempts: [{ attempt: 1, errors: ["e"] }] }),
+    });
+    const res = await apiFor(backend).fetchTurnProgress("t/1");
+    expect(backend.calls).toEqual([{ method: "GET", path: "/playground/turns/t%2F1" }]);
     expect(res).toEqual({ status: 200, body: { attempts: [{ attempt: 1, errors: ["e"] }] } });
   });
 
   it("makes turn ids the server accepts, without crypto.randomUUID", () => {
-    // randomUUID is missing outside secure contexts, e.g. the addon's plain http.
+    // randomUUID is missing outside secure contexts, e.g. a dashboard on plain http.
     vi.stubGlobal("crypto", { getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto) });
     const a = newTurnId();
     expect(a).toMatch(/^[0-9a-f]{32}$/);
@@ -109,46 +112,46 @@ describe("api", () => {
   });
 
   it("encodes the session id", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    await answerSession("a/b", "x");
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/playground/sessions/a%2Fb/answer");
+    const backend = createFakeBackend({ "POST /playground/sessions/:id/answer": () => json({}) });
+    await apiFor(backend).answerSession("a/b", "x");
+    expect(backend.calls[0]?.path).toBe("/playground/sessions/a%2Fb/answer");
   });
-});
 
-describe("setApiBase", () => {
-  afterEach(() => setApiBase(API_PREFIX));
-
-  it("sends requests under the new base", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    setApiBase("/addons/sla/api/");
-    await validate({});
-    expect(fetchMock.mock.calls[0][0]).toBe("/addons/sla/api/validate");
+  it("deletes a session", async () => {
+    const backend = createFakeBackend({ "DELETE /playground/sessions/:id": () => undefined });
+    expect((await apiFor(backend).deleteSession("s1")).status).toBe(204);
+    expect(backend.calls).toEqual([{ method: "DELETE", path: "/playground/sessions/s1" }]);
   });
 });
 
 describe("runTurn", () => {
-  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
   const draft = { session_id: "s1", sla: {}, questions: [], attempts: [{ attempt: 1, errors: [] }] };
   const attempts = [{ attempt: 1, errors: ["bad port"] }];
 
-  let postReply: () => Promise<Response>;
+  type Reply = () => unknown;
+  let postReply: Reply;
   /** Progress replies in order; the last one repeats. */
-  let pollReplies: (() => Promise<Response>)[];
-  let fetchMock: ReturnType<typeof vi.fn>;
-  const polls = () => fetchMock.mock.calls.filter(([, init]) => init.method === "GET");
+  let pollReplies: Reply[];
+  let postHeaders: Headers | undefined;
+  let backend: FakeBackend;
+  let api: PlaygroundApi;
+  const polls = () => backend.calls.filter((call) => call.method === "GET");
+  const post: FakeRouteHandler = (request) => {
+    postHeaders = request.headers;
+    return postReply();
+  };
 
   beforeEach(() => {
-    vi.useFakeTimers();
-    postReply = () => Promise.resolve(json({ session_id: "s1", turn_id: "t1" }, 202));
-    pollReplies = [() => Promise.resolve(json({ attempts: [] }))];
-    fetchMock = vi.fn((_url: string, init: RequestInit) => {
-      if (init.method === "POST") return postReply();
-      const next = pollReplies.length > 1 ? pollReplies.shift()! : pollReplies[0];
-      return next();
+    postReply = () => json({ session_id: "s1", turn_id: "t1" }, { status: 202 });
+    pollReplies = [() => json({ attempts: [] })];
+    postHeaders = undefined;
+    backend = createFakeBackend({
+      "POST /playground/sessions": post,
+      "POST /playground/sessions/:id/answer": post,
+      "GET /playground/turns/:id": () => (pollReplies.length > 1 ? pollReplies.shift()! : pollReplies[0])(),
     });
-    vi.stubGlobal("fetch", fetchMock);
+    api = apiFor(backend);
+    vi.useFakeTimers();
   });
 
   afterEach(() => vi.useRealTimers());
@@ -165,39 +168,42 @@ describe("runTurn", () => {
   }
 
   it("asks for an async turn and sends the turn id in the body", async () => {
-    postReply = () => Promise.resolve(json(draft));
-    await settle(runTurn({ kind: "answer", sessionId: "a/b", text: "x" }, { turnId: "t1" }));
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/api/playground/sessions/a%2Fb/answer");
-    expect(init.headers).toMatchObject({ prefer: "respond-async", "content-type": "application/json" });
-    expect(JSON.parse(init.body)).toEqual({ text: "x", turn_id: "t1" });
+    postReply = () => json(draft);
+    await settle(api.runTurn({ kind: "answer", sessionId: "a/b", text: "x" }, { turnId: "t1" }));
+    expect(backend.calls[0]).toEqual({
+      method: "POST",
+      path: "/playground/sessions/a%2Fb/answer",
+      body: { text: "x", turn_id: "t1" },
+    });
+    expect(postHeaders?.get("prefer")).toBe("respond-async");
+    expect(postHeaders?.get("content-type")).toMatch(/application\/json/);
   });
 
   it("polls a 202 turn until it is done and returns its result as the response", async () => {
     pollReplies = [
-      () => Promise.resolve(json({ attempts: [], done: false })),
-      () => Promise.resolve(json({ attempts, done: false })),
-      () => Promise.resolve(json({ attempts, done: true, status: 200, result: draft })),
+      () => json({ attempts: [], done: false }),
+      () => json({ attempts, done: false }),
+      () => json({ attempts, done: true, status: 200, result: draft }),
     ];
     const onAttempts = vi.fn();
     const res = await settle(
-      runTurn({ kind: "start", settings: DEFAULT_SETTINGS, description: "nginx" }, { turnId: "t1", onAttempts }),
+      api.runTurn({ kind: "start", settings: DEFAULT_SETTINGS, description: "nginx" }, { turnId: "t1", onAttempts }),
     );
     expect(res).toEqual({ status: 200, body: draft });
-    expect(polls().map(([url]) => url)).toEqual(Array(3).fill("/api/playground/turns/t1"));
+    expect(polls().map((call) => call.path)).toEqual(Array(3).fill("/playground/turns/t1"));
     expect(onAttempts).toHaveBeenCalledWith(attempts);
   });
 
   it("returns a failed turn's status and body like the blocking call would", async () => {
     const failed = { detail: "no valid SLA", errors: ["e"], last_candidate: null, attempts, session_id: "s1" };
-    pollReplies = [() => Promise.resolve(json({ attempts, done: true, status: 422, result: failed }))];
-    const res = await settle(runTurn({ kind: "answer", sessionId: "s1", text: "x" }));
+    pollReplies = [() => json({ attempts, done: true, status: 422, result: failed })];
+    const res = await settle(api.runTurn({ kind: "answer", sessionId: "s1", text: "x" }));
     expect(res).toEqual({ status: 422, body: failed });
   });
 
   it("passes a blocking server's answer straight through, without waiting for a poll", async () => {
-    postReply = () => Promise.resolve(json(draft));
-    const p = runTurn({ kind: "answer", sessionId: "s1", text: "x" });
+    postReply = () => json(draft);
+    const p = api.runTurn({ kind: "answer", sessionId: "s1", text: "x" });
     let out: SessionResult | undefined;
     void p.then((r) => (out = r));
     await vi.advanceTimersByTimeAsync(0);
@@ -206,8 +212,8 @@ describe("runTurn", () => {
   });
 
   it("passes an error from before the turn started straight through", async () => {
-    postReply = () => Promise.resolve(json({ detail: "busy" }, 409));
-    expect(await settle(runTurn({ kind: "answer", sessionId: "s1", text: "x" }))).toEqual({
+    postReply = () => json({ detail: "busy" }, { status: 409 });
+    expect(await settle(api.runTurn({ kind: "answer", sessionId: "s1", text: "x" }))).toEqual({
       status: 409,
       body: { detail: "busy" },
     });
@@ -216,9 +222,9 @@ describe("runTurn", () => {
   it("reports progress while a blocking request is still open", async () => {
     let answerPost!: (r: Response) => void;
     postReply = () => new Promise((resolve) => (answerPost = resolve));
-    pollReplies = [() => Promise.resolve(json({ detail: "unknown turn" }, 404)), () => Promise.resolve(json({ attempts }))];
+    pollReplies = [() => json({ detail: "unknown turn" }, { status: 404 }), () => json({ attempts })];
     const onAttempts = vi.fn();
-    const p = runTurn({ kind: "answer", sessionId: "s1", text: "x" }, { onAttempts });
+    const p = api.runTurn({ kind: "answer", sessionId: "s1", text: "x" }, { onAttempts });
     await vi.advanceTimersByTimeAsync(TURN_POLL_INTERVAL_MS * 2);
     expect(onAttempts).toHaveBeenCalledWith(attempts);
     answerPost(json(draft));
@@ -226,8 +232,8 @@ describe("runTurn", () => {
   });
 
   it("gives up with status 0 when the turn is lost after the 202", async () => {
-    pollReplies = [() => Promise.resolve(json({ detail: "unknown turn" }, 404))];
-    const res = await settle(runTurn({ kind: "answer", sessionId: "s1", text: "x" }));
+    pollReplies = [() => json({ detail: "unknown turn" }, { status: 404 })];
+    const res = await settle(api.runTurn({ kind: "answer", sessionId: "s1", text: "x" }));
     expect(res.status).toBe(0);
     expect(res.body.detail).toMatch(/Lost track of the turn/);
     expect(polls()).toHaveLength(1);
@@ -235,17 +241,17 @@ describe("runTurn", () => {
 
   it("rides out network errors and proxy errors while polling", async () => {
     pollReplies = [
-      () => Promise.reject(new TypeError("Failed to fetch")),
-      () => Promise.resolve(new Response("<html>502</html>", { status: 502 })),
-      () => Promise.resolve(new Response("<html>500</html>", { status: 500, statusText: "Server Error" })),
-      () => Promise.resolve(json({ attempts, done: true, status: 200, result: draft })),
+      networkFailure,
+      () => new Response("<html>502</html>", { status: 502 }),
+      () => new Response("<html>500</html>", { status: 500, statusText: "Server Error" }),
+      () => json({ attempts, done: true, status: 200, result: draft }),
     ];
-    expect(await settle(runTurn({ kind: "answer", sessionId: "s1", text: "x" }))).toEqual({ status: 200, body: draft });
+    expect(await settle(api.runTurn({ kind: "answer", sessionId: "s1", text: "x" }))).toEqual({ status: 200, body: draft });
   });
 
   it("stops after about a minute of failing polls", async () => {
-    pollReplies = [() => Promise.reject(new TypeError("Failed to fetch"))];
-    const res = await settle(runTurn({ kind: "answer", sessionId: "s1", text: "x" }));
+    pollReplies = [networkFailure];
+    const res = await settle(api.runTurn({ kind: "answer", sessionId: "s1", text: "x" }));
     expect(res.status).toBe(0);
     expect(res.body.detail).toMatch(/Lost contact with the server/);
     const n = polls().length;
@@ -255,7 +261,7 @@ describe("runTurn", () => {
 
   it("stops polling once the caller abandons the turn", async () => {
     let stopped = false;
-    const p = runTurn({ kind: "answer", sessionId: "s1", text: "x" }, { stopped: () => stopped });
+    const p = api.runTurn({ kind: "answer", sessionId: "s1", text: "x" }, { stopped: () => stopped });
     await vi.advanceTimersByTimeAsync(TURN_POLL_INTERVAL_MS * 2);
     stopped = true;
     const res = await settle(p);

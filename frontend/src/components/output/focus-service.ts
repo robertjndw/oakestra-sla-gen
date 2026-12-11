@@ -1,4 +1,5 @@
 import { serviceKey, type FieldRef } from "@/lib/field-ref";
+import { revealOutputPane } from "./draft-view";
 import { serviceId } from "./map-layout";
 
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -25,6 +26,7 @@ export function focusService(s: { ai: number; mi: number }): void {
  * duplicate service names across applications, the first card wins.
  */
 export function focusField(ref: FieldRef): void {
+  revealOutputPane();
   // parseFieldRef only lets alphanumeric names through, so the name is safe inside the selector.
   const card = document.querySelector<HTMLElement>(`[data-service-name="${serviceKey(ref.service)}"]`);
   if (!card) return;

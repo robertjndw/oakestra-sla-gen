@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { useSessionContext } from "@/hooks/session-context";
 import type { Round, SessionState } from "@/hooks/use-session";
-import { scrollIntoViewGently } from "./focus-service";
 
 export type DraftRound = Extract<Round, { kind: "draft" }>;
 
@@ -97,14 +96,14 @@ export function clearViewedDraft(): void {
 
 export const OUTPUT_PANE_ID = "sla-output";
 
+/** Bubbles up from the SLA pane to the workspace, which switches to it in compact mode. */
+export const REVEAL_OUTPUT_EVENT = "slagen:reveal-output";
+
 /**
- * When the panes are stacked (narrow screens), the SLA sits below the conversation, so picking a
- * draft there would otherwise change nothing visible.
+ * In compact mode the SLA pane can be hidden behind the conversation, and picking a draft or a
+ * field there would look like it did nothing. This is a DOM event rather than context because
+ * the callers are plain functions, not components.
  */
 export function revealOutputPane(): void {
-  const el = document.getElementById(OUTPUT_PANE_ID);
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  if (r.top < window.innerHeight && r.bottom > 0) return;
-  scrollIntoViewGently(el, "start");
+  document.getElementById(OUTPUT_PANE_ID)?.dispatchEvent(new Event(REVEAL_OUTPUT_EVENT, { bubbles: true }));
 }

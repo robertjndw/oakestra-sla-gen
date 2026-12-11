@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findLinks, services } from "@/lib/sla";
 import type { Sla } from "@/lib/types";
-import { computeMapLayout, NODE_H } from "./map-layout";
+import { mapStructure } from "./map-layout";
 
 const sla: Sla = {
   applications: [
@@ -25,32 +25,32 @@ const sla: Sla = {
   ],
 };
 
-describe("computeMapLayout", () => {
+describe("mapStructure", () => {
   it("places callers left of their dependencies", () => {
     const list = services(sla);
-    const layout = computeMapLayout(list, findLinks(list));
-    const x = (i: number) => layout.positions[`svc-0-${i}`].x;
-    expect(x(0)).toBeLessThan(x(1));
-    expect(x(1)).toBeLessThan(x(2));
+    const map = mapStructure(list, findLinks(list));
+    const column = (i: number) => map.columns[`svc-0-${i}`];
+    expect(column(0)).toBeLessThan(column(1));
+    expect(column(1)).toBeLessThan(column(2));
   });
 
   it("adds an outside node left of everything when a port is open", () => {
     const list = services(sla);
-    const layout = computeMapLayout(list, findLinks(list));
-    expect(layout.exposed).toEqual(["svc-0-0"]);
-    expect(layout.outside).not.toBeNull();
-    expect(layout.outside!.x).toBeLessThan(layout.positions["svc-0-0"].x);
+    const map = mapStructure(list, findLinks(list));
+    expect(map.exposed).toEqual(["svc-0-0"]);
+    expect(map.outside).not.toBeNull();
+    expect(map.outside!).toBeLessThan(map.columns["svc-0-0"]);
   });
 
-  it("stacks unconnected services in one column without overlap", () => {
+  it("puts unconnected services in one column", () => {
     const flat: Sla = {
       applications: [{ microservices: [{ microservice_name: "a" }, { microservice_name: "b" }] }],
     };
     const list = services(flat);
-    const layout = computeMapLayout(list, []);
-    expect(layout.outside).toBeNull();
-    expect(layout.positions["svc-0-0"].x).toBe(layout.positions["svc-0-1"].x);
-    expect(layout.positions["svc-0-1"].y - layout.positions["svc-0-0"].y).toBeGreaterThanOrEqual(NODE_H);
+    const map = mapStructure(list, []);
+    expect(map.outside).toBeNull();
+    expect(map.columns["svc-0-0"]).toBe(0);
+    expect(map.columns["svc-0-1"]).toBe(0);
   });
 
   it("survives a cycle", () => {
@@ -65,10 +65,10 @@ describe("computeMapLayout", () => {
       ],
     };
     const list = services(cyc);
-    expect(Object.keys(computeMapLayout(list, findLinks(list)).positions)).toHaveLength(2);
+    expect(Object.keys(mapStructure(list, findLinks(list)).columns)).toHaveLength(2);
   });
 
   it("handles an empty list", () => {
-    expect(computeMapLayout([], [])).toMatchObject({ height: 0, outside: null });
+    expect(mapStructure([], [])).toEqual({ columns: {}, outside: null, exposed: [] });
   });
 });

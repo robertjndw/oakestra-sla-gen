@@ -1,7 +1,14 @@
 export type StorageArea = "local" | "session";
 
+// usePreference covers view preferences, but two things here are not preferences: the session
+// snapshot has to stay with one tab (sessionStorage, which the platform has no hook for), and the
+// SLA history may hold secrets, which usePreference is documented not to take, and needs a failed
+// write reported so it can drop old entries to fit the quota. Keys are scoped per addon,
+// organization and user by playground/playground-context.ts, like the platform scopes preferences.
 // Looked up on every call: touching window.localStorage itself throws when site data is blocked.
-const area = (which: StorageArea): Storage => (which === "local" ? localStorage : sessionStorage);
+const area = (which: StorageArea): Storage =>
+  // eslint-disable-next-line oakestra/no-direct-storage -- see above
+  which === "local" ? localStorage : sessionStorage;
 
 export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 

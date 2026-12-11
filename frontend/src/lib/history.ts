@@ -1,4 +1,4 @@
-import { HISTORY_STORAGE_KEY, MAX_HISTORY_ENTRIES } from "./constants";
+import { MAX_HISTORY_ENTRIES } from "./constants";
 import { isObject, parseStored, readRaw, removeStored, writeStored } from "./storage";
 
 /** One past session's SLA. Only the SLA is kept: the conversation can't be resumed anyway,
@@ -39,15 +39,15 @@ export function parseHistory(raw: string | null): HistoryEntry[] {
   return parseStored(raw, EMPTY, isStoredHistory).entries;
 }
 
-export const readRawHistory = (key: string = HISTORY_STORAGE_KEY) => readRaw("local", key);
+export const readRawHistory = (key: string) => readRaw("local", key);
 
-export const readHistory = (key: string = HISTORY_STORAGE_KEY) => parseHistory(readRawHistory(key));
+export const readHistory = (key: string) => parseHistory(readRawHistory(key));
 
 /**
  * Saves the list, dropping the oldest entries until it fits the storage quota. Leaves storage
  * alone when not even the newest entry fits, so one oversized SLA can't wipe the history.
  */
-export function writeHistory(entries: HistoryEntry[], key: string = HISTORY_STORAGE_KEY): boolean {
+export function writeHistory(entries: HistoryEntry[], key: string): boolean {
   if (entries.length === 0) {
     removeStored("local", key);
     return true;

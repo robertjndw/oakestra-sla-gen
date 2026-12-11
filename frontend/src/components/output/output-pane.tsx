@@ -1,11 +1,9 @@
-import { lazy, Suspense, useMemo, useRef, useState } from "react";
-import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useNotify, usePreference } from "@oakestra/dashboard-sdk";
+import { ConfirmDialog, Skeleton, cn } from "@oakestra/ui";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useEditorValidation } from "@/hooks/editor-validation";
 import { useSessionContext } from "@/hooks/session-context";
-import { useLocalStorageState } from "@/hooks/use-local-storage-state";
-import { useHost } from "@/host/host-context";
 import { slaText } from "@/lib/sla";
-import { cn } from "@/lib/utils";
 import { isEdited, isFromHistory } from "@/hooks/use-session";
 import { diffBase } from "./diff-base";
 import { draftRounds, findDraft, OUTPUT_PANE_ID, useViewedDraft } from "./draft-view";
@@ -35,7 +33,7 @@ const NO_ERRORS: string[] = [];
 function EditorPlaceholder() {
   return (
     <div role="status" className="slagen:flex slagen:min-h-0 slagen:flex-1 slagen:p-4">
-      <div className="slagen:flex-1 slagen:animate-pulse slagen:rounded-lg slagen:bg-muted slagen:motion-reduce:animate-none" />
+      <Skeleton className="slagen:flex-1" />
       <span className="slagen:sr-only">Loading the editor</span>
     </div>
   );
@@ -43,12 +41,12 @@ function EditorPlaceholder() {
 
 export function OutputPane() {
   const session = useSessionContext();
-  const { notify, storageKey } = useHost();
+  const notify = useNotify();
   const { state, setEditorText, resetToModel } = session;
   const text = state.editedSla;
   const fromHistory = isFromHistory(state);
   const validation = useEditorValidation();
-  const [mode, setMode] = useLocalStorageState<OutputMode>(storageKey("mode"), "visual", isOutputMode);
+  const [mode, setMode] = usePreference<OutputMode>("output-mode", "visual", { isValid: isOutputMode });
   const { viewed, viewDraft } = useViewedDraft();
   const drafts = useMemo(() => draftRounds(state.rounds), [state.rounds]);
   const [showDiff, setShowDiff] = useState(false);
@@ -103,6 +101,17 @@ export function OutputPane() {
   if (!viewed && confirmRestore) setConfirmRestore(false);
   const viewedPrevious = viewed ? (findDraft(drafts, viewed.draft - 1)?.sla ?? null) : null;
 
+  // The confirm dialog returns focus to the Restore button when it closes, and that button is
+  // gone once the draft is restored, so focus goes to the picker trigger (which outlives the bar).
+  const refocusPicker = useRef(false);
+  useEffect(() => {
+    if (!refocusPicker.current || confirmRestore) return;
+    refocusPicker.current = false;
+    // After the dialog's own focus return, which Radix schedules when the dialog unmounts.
+    const timer = setTimeout(() => pickerRef.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [confirmRestore]);
+
   // The picker trigger outlives the bar, so focus has somewhere to go when the bar's buttons vanish.
   const backToLatest = () => {
     viewDraft(null);
@@ -114,7 +123,7 @@ export function OutputPane() {
     backToLatest();
     // Hand edits never reach the model, so it is worth saying that the next draft builds on the
     // latest one, not on the restored one.
-    notify.success(`Restored draft ${viewed.draft}`, {
+    notify.success(`Draft ${viewed.draft} restored`, {
       description: `It's your working copy now. The model still refines from draft ${state.draftCount}.`,
     });
   };
@@ -129,7 +138,7 @@ export function OutputPane() {
       role="region"
       aria-label="SLA"
       aria-busy={state.turnRunning}
-      className="slagen:flex slagen:min-h-[520px] slagen:flex-col slagen:overflow-hidden slagen:bg-card slagen:@5xl:min-h-0"
+      className="slagen:flex slagen:min-h-0 slagen:flex-1 slagen:flex-col slagen:overflow-hidden"
     >
       <OutputHeader
         text={shownText}
@@ -147,9 +156,11 @@ export function OutputPane() {
         pickerRef={pickerRef}
       />
       {state.turnRunning ? (
-        <div role="progressbar" aria-label="Generating a draft" className="slagen:relative slagen:h-0.5 slagen:shrink-0 slagen:overflow-hidden slagen:bg-muted">
-          <div className="slagen:absolute slagen:inset-y-0 slagen:left-0 slagen:w-1/3 slagen:animate-indeterminate slagen:rounded-full slagen:bg-primary slagen:motion-reduce:[animation-duration:4s]" />
-        </div>
+        <div
+          role="progressbar"
+          aria-label="Generating a draft"
+          className="slagen:h-0.5 slagen:shrink-0 slagen:animate-pulse slagen:bg-primary slagen:motion-reduce:animate-none"
+        />
       ) : (
         // Holds the bar's height so the content does not jump when a turn starts or ends.
         <div aria-hidden className="slagen:h-0.5 slagen:shrink-0" />
@@ -209,13 +220,12 @@ export function OutputPane() {
         onOpenChange={setConfirmRestore}
         title={viewed ? `Replace your edits with draft ${viewed.draft}?` : "Replace your edits?"}
         description={`This discards your hand edits in the Code view. Reset to model draft still goes back to draft ${state.draftCount}.`}
-        actionLabel="Replace my edits"
-        onConfirm={restore}
-        // Focusing the trigger inside restore() loses to the dialog's focus trap, and Radix would
-        // then return focus to the Restore button, which is gone by now.
-        onCloseAutoFocus={(e) => {
-          e.preventDefault();
-          pickerRef.current?.focus();
+        confirmLabel="Replace my edits"
+        destructive
+        onConfirm={() => {
+          restore();
+          refocusPicker.current = true;
+          setConfirmRestore(false);
         }}
       />
     </div>

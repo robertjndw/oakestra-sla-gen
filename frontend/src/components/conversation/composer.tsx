@@ -1,19 +1,14 @@
-import { useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from "react";
+import { useNotify } from "@oakestra/dashboard-sdk";
+import { Badge, Button, Kbd, Textarea, cn } from "@oakestra/ui";
 import { FileTextIcon, HistoryIcon, PaperclipIcon, XIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
-import { Spinner } from "@/components/ui/spinner";
+import { useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from "react";
 import { useSessionContext } from "@/hooks/session-context";
-import { useHost } from "@/host/host-context";
 import type { InputFile } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { composerModel, readInputFile, type ActiveForm } from "./composer-logic";
 
 const IS_MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || globalThis.navigator?.userAgent || "");
 const ACCEPT = ".yml,.yaml,.json,application/x-yaml,text/yaml,application/json";
 const KIND_LABEL = { compose: "Compose", sla: "SLA" } as const;
-const KBD = "slagen:rounded-sm slagen:border slagen:bg-muted slagen:px-1 slagen:font-sans slagen:text-[11px]";
 
 interface Props {
   text: string;
@@ -26,7 +21,7 @@ interface Props {
 
 export function Composer({ text, onTextChange, inputFile, onInputFileChange, form, inputRef }: Props) {
   const { state, settingsLocked, send, answer, accept, newSession } = useSessionContext();
-  const { notify } = useHost();
+  const notify = useNotify();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
@@ -53,7 +48,7 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
   const attach = async (file: File) => {
     const res = await readInputFile(file);
     if (!res.ok) {
-      notify.error("File too large", { description: res.error });
+      notify.error("Could not attach the file", { description: res.error });
       return;
     }
     onInputFileChange(res.file);
@@ -82,8 +77,10 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
   const isFileDrag = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
   return (
+    // Dropping a file anywhere on the composer attaches it; the file input stays the accessible way.
+     
     <div
-      className={cn("slagen:rounded-lg", dragOver && "slagen:ring-2 slagen:ring-primary/60")}
+      className={cn("slagen:rounded-lg", dragOver && "slagen:ring-2 slagen:ring-ring")}
       onDragOver={(e) => {
         if (!isFileDrag(e)) return;
         e.preventDefault(); // otherwise the browser navigates to the dropped file
@@ -106,105 +103,104 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
     >
       <form
         aria-label="Message composer"
+        // Sized by the pane, not the viewport. On a wide screen the pane can still be narrow, and
+        // the shortcut hint would wrap into the buttons.
+        className="slagen:@container slagen:flex slagen:flex-col slagen:gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        <InputGroup className="slagen:overflow-hidden">
-          {!settingsLocked && attached && (
-            <InputGroupAddon align="block-start" className="slagen:flex-wrap slagen:gap-1">
-              <Badge variant="secondary" className="slagen:h-6 slagen:max-w-full slagen:gap-1.5 slagen:pr-0.5">
-                {attached.origin === "history" ? <HistoryIcon aria-hidden /> : <FileTextIcon aria-hidden />}
-                <span data-testid="file-chip-kind">
-                  {attached.origin === "history" ? "From history" : KIND_LABEL[attached.kind]}
-                </span>
-                <span className="slagen:truncate slagen:font-normal" data-testid="file-chip-name">
-                  {attached.name}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="slagen:size-5 slagen:rounded-full"
-                  aria-label={`Remove ${attached.name}`}
-                  onClick={() => {
-                    // The reopened SLA lives in the editor, so dropping it means starting over.
-                    if (attached === seedFile) newSession();
-                    else onInputFileChange(null);
-                    inputRef.current?.focus();
-                  }}
-                >
-                  <XIcon aria-hidden />
-                </Button>
-              </Badge>
-            </InputGroupAddon>
-          )}
-          <InputGroupTextarea
-            ref={inputRef}
-            name="message"
-            className="slagen:field-sizing-content slagen:max-h-48 slagen:min-h-16"
-            aria-label={model.ariaLabel}
-            value={text}
-            onChange={(e) => onTextChange(e.currentTarget.value)}
-            onKeyDown={onKeyDown}
-            placeholder={model.placeholder}
-            disabled={turnRunning}
-          />
-          <InputGroupAddon align="block-end" className="slagen:justify-between slagen:gap-1">
-            <div className="slagen:flex slagen:min-w-0 slagen:items-center slagen:gap-1">
-              <input
-                ref={fileInputRef}
-                type="file"
-                hidden
-                accept={ACCEPT}
-                aria-label="Docker compose file or SLA"
-                onChange={(e) => {
-                  const file = e.currentTarget.files?.[0];
-                  e.currentTarget.value = "";
-                  if (file) void attach(file);
+        {!settingsLocked && attached && (
+          <div className="slagen:flex slagen:flex-wrap slagen:gap-1">
+            <Badge variant="secondary" className="slagen:max-w-full slagen:gap-1.5 slagen:pr-0.5">
+              {attached.origin === "history" ? <HistoryIcon aria-hidden /> : <FileTextIcon aria-hidden />}
+              <span data-testid="file-chip-kind">
+                {attached.origin === "history" ? "From history" : KIND_LABEL[attached.kind]}
+              </span>
+              <span className="slagen:truncate slagen:font-normal" data-testid="file-chip-name">
+                {attached.name}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Remove ${attached.name}`}
+                onClick={() => {
+                  // The reopened SLA lives in the editor, so dropping it means starting over.
+                  if (attached === seedFile) newSession();
+                  else onInputFileChange(null);
+                  inputRef.current?.focus();
                 }}
-              />
-              {!settingsLocked && (
-                <InputGroupButton
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={!canAttach}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <PaperclipIcon className="slagen:size-4" aria-hidden />
-                  Attach compose or SLA
-                </InputGroupButton>
-              )}
-              <Hint kind={model.hint} action={state.sessionId ? "update" : "generate"} />
-            </div>
-            <div className="slagen:flex slagen:items-center slagen:gap-1.5">
-              {state.sessionId && state.modelSla && (
-                <Button
-                  type="button"
-                  variant={model.acceptPrimary ? "default" : "outline"}
-                  size="sm"
-                  disabled={turnRunning}
-                  onClick={accept}
-                >
-                  Accept draft
-                </Button>
-              )}
-              <InputGroupButton
-                type="submit"
-                size="sm"
-                // Only one primary action at a time; with nothing typed, Accept is the next step.
-                variant={model.acceptPrimary ? "outline" : "default"}
-                className="slagen:px-3"
-                disabled={!model.canSend}
-                aria-label={model.label}
               >
-                {turnRunning ? <Spinner /> : model.label}
-              </InputGroupButton>
-            </div>
-          </InputGroupAddon>
-        </InputGroup>
+                <XIcon aria-hidden />
+              </Button>
+            </Badge>
+          </div>
+        )}
+        <Textarea
+          ref={inputRef}
+          name="message"
+          className="slagen:field-sizing-content slagen:max-h-48 slagen:min-h-16"
+          aria-label={model.ariaLabel}
+          value={text}
+          onChange={(e) => onTextChange(e.currentTarget.value)}
+          onKeyDown={onKeyDown}
+          placeholder={model.placeholder}
+          disabled={turnRunning}
+        />
+        <div className="slagen:flex slagen:flex-wrap slagen:items-center slagen:justify-between slagen:gap-1">
+          <div className="slagen:flex slagen:min-w-0 slagen:items-center slagen:gap-1">
+            <input
+              ref={fileInputRef}
+              type="file"
+              hidden
+              accept={ACCEPT}
+              aria-label="Docker compose file or SLA"
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0];
+                e.currentTarget.value = "";
+                if (file) void attach(file);
+              }}
+            />
+            {!settingsLocked && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={!canAttach}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <PaperclipIcon aria-hidden />
+                Attach compose or SLA
+              </Button>
+            )}
+            <Hint kind={model.hint} action={state.sessionId ? "update" : "generate"} />
+          </div>
+          <div className="slagen:ml-auto slagen:flex slagen:shrink-0 slagen:items-center slagen:gap-1.5">
+            {state.sessionId && state.modelSla && (
+              <Button
+                type="button"
+                variant={model.acceptPrimary ? "default" : "outline"}
+                size="sm"
+                disabled={turnRunning}
+                onClick={accept}
+              >
+                Accept draft
+              </Button>
+            )}
+            <Button
+              type="submit"
+              size="sm"
+              // Only one primary action at a time; with nothing typed, Accept is the next step.
+              variant={model.acceptPrimary ? "outline" : "default"}
+              disabled={!model.canSend}
+              loading={turnRunning}
+            >
+              {model.label}
+            </Button>
+          </div>
+        </div>
       </form>
     </div>
   );
@@ -212,7 +208,7 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
 
 function Hint({ kind, action }: { kind: ReturnType<typeof composerModel>["hint"]; action: string }) {
   if (!kind) return null;
-  const cls = "slagen:hidden slagen:text-muted-foreground slagen:text-xs slagen:sm:inline";
+  const cls = "slagen:hidden slagen:text-xs slagen:text-muted-foreground slagen:@lg:inline";
   if (kind === "answer-or-change") {
     return <span className={cls}>Answer a question, describe a change, or accept the draft.</span>;
   }
@@ -220,8 +216,8 @@ function Hint({ kind, action }: { kind: ReturnType<typeof composerModel>["hint"]
     return <span className={cls}>Answer at least one question so the model can draft an SLA.</span>;
   }
   return (
-    <span className={cls}>
-      <kbd className={KBD}>{IS_MAC ? "⌘" : "Ctrl"}</kbd> <kbd className={KBD}>Enter</kbd>
+    <span className={cn(cls, "slagen:whitespace-nowrap")}>
+      <Kbd>{IS_MAC ? "⌘" : "Ctrl"}</Kbd> <Kbd>Enter</Kbd>
       {` to ${action}`}
     </span>
   );
