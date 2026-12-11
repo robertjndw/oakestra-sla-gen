@@ -39,7 +39,7 @@ function EditorPlaceholder() {
   );
 }
 
-export function OutputPane({ stacked }: { stacked: boolean }) {
+export function OutputPane() {
   const session = useSessionContext();
   const notify = useNotify();
   const { state, setEditorText, resetToModel } = session;
@@ -138,10 +138,7 @@ export function OutputPane({ stacked }: { stacked: boolean }) {
       role="region"
       aria-label="SLA"
       aria-busy={state.turnRunning}
-      className={cn(
-        "slagen:flex slagen:flex-col slagen:overflow-hidden",
-        stacked ? "slagen:min-h-[520px]" : "slagen:min-h-0 slagen:flex-1",
-      )}
+      className="slagen:flex slagen:min-h-0 slagen:flex-1 slagen:flex-col slagen:overflow-hidden"
     >
       <OutputHeader
         text={shownText}

@@ -5,13 +5,15 @@ import { describe, expect, it } from "vitest";
 import { readPreference, savedPreferences } from "@/test/utils";
 import { SplitPanes } from "./SplitPanes";
 
-const panes = (wide = true) => <SplitPanes wide={wide} label="Resize panes" start={<p>start</p>} end={<p>end</p>} />;
+const panes = (wide = true, shown: "start" | "end" = "start") => (
+  <SplitPanes wide={wide} shown={shown} label="Resize panes" start={<p>start</p>} end={<p>end</p>} />
+);
 
 describe("SplitPanes", () => {
   it("starts where the user left the divider", () => {
     renderInHost(panes(), { preferences: savedPreferences({ split: 60 }) });
     expect(screen.getByRole("separator", { name: "Resize panes" })).toHaveAttribute("aria-valuenow", "60");
-    expect(screen.getByText("start").parentElement).toHaveStyle({ flexBasis: "60%" });
+    expect(screen.getByText("start").parentElement).toHaveStyle({ flex: "0 1 60%" });
   });
 
   it("ignores a saved position outside the allowed range", () => {
@@ -37,10 +39,13 @@ describe("SplitPanes", () => {
     expect(separator).toHaveAttribute("aria-valuenow", "42");
   });
 
-  it("stacks the panes without a divider when narrow", () => {
-    renderInHost(panes(false));
+  it("shows one pane without a divider when narrow, keeping the other mounted", () => {
+    const { rerender } = renderInHost(panes(false, "end"));
     expect(screen.queryByRole("separator")).toBeNull();
-    expect(screen.getByText("start")).toBeInTheDocument();
-    expect(screen.getByText("end")).toBeInTheDocument();
+    expect(screen.getByText("start").parentElement).not.toBeVisible();
+    expect(screen.getByText("end")).toBeVisible();
+    rerender(panes(false, "start"));
+    expect(screen.getByText("start")).toBeVisible();
+    expect(screen.getByText("end").parentElement).not.toBeVisible();
   });
 });

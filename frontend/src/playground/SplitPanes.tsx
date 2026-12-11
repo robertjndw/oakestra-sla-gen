@@ -1,6 +1,6 @@
 import { usePreference } from "@oakestra/dashboard-sdk";
 import { cn, focusRingClassName } from "@oakestra/ui";
-import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useRef, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 const MIN = 30;
 const MAX = 70;
@@ -10,23 +10,31 @@ const STEP = 2;
 const isPercent = (v: unknown): v is number => typeof v === "number" && v >= MIN && v <= MAX;
 const clamp = (v: number) => Math.round(Math.min(MAX, Math.max(MIN, v)));
 
+/** A pane's place in the split: the start (left) or the end (right) one. */
+export type PaneSide = "start" | "end";
+
 interface Props {
-  /** Side by side with a handle; false stacks the panes and hides it. */
+  /** Side by side with a handle; false shows only the `shown` pane and hides the handle. */
   wide: boolean;
+  /** The one pane on screen while not wide. */
+  shown: PaneSide;
   start: ReactNode;
   end: ReactNode;
   label: string;
+  /** Wrapper attributes, so a tab switch outside can point its aria-controls at a pane. */
+  startProps?: HTMLAttributes<HTMLDivElement>;
+  endProps?: HTMLAttributes<HTMLDivElement>;
 }
 
 /**
  * Two panes with a draggable divider whose position is a preference of the user. @oakestra/ui has
  * no resizable split, so this is a small one: pointer drag plus the WAI-ARIA window splitter keys.
  *
- * The same tree renders at every width. Swapping layouts at the breakpoint would remount both
- * panes and drop typed answers, an attached file and the editor's undo history whenever a window
- * is resized or zoomed across it.
+ * The same tree renders at every width, and when narrow the other pane is only hidden. Swapping
+ * layouts or unmounting a pane would drop typed answers, an attached file and the editor's undo
+ * history whenever a window is resized or zoomed across the breakpoint, or the user switches panes.
  */
-export function SplitPanes({ wide, start, end, label }: Props) {
+export function SplitPanes({ wide, shown, start, end, label, startProps, endProps }: Props) {
   const [size, setSize] = usePreference("split", DEFAULT, { isValid: isPercent });
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -60,10 +68,18 @@ export function SplitPanes({ wide, start, end, label }: Props) {
   };
 
   return (
-    <div ref={rootRef} className={cn("slagen:flex slagen:min-h-0 slagen:flex-1", wide ? "slagen:flex-row" : "slagen:flex-col")}>
+    <div ref={rootRef} className="slagen:flex slagen:min-h-0 slagen:flex-1">
       <div
-        className={cn("slagen:flex slagen:min-w-0 slagen:flex-col", wide ? "slagen:min-h-0" : "slagen:shrink-0")}
-        style={wide ? { flexBasis: `${size}%`, flexGrow: 0, flexShrink: 0 } : undefined}
+        {...startProps}
+        hidden={!wide && shown !== "start"}
+        className={cn(
+          "slagen:flex slagen:min-h-0 slagen:min-w-0 slagen:flex-col",
+          // The min widths beat the saved split, so on a narrow window the divider moves toward
+          // the middle instead of squashing one pane.
+          wide ? "slagen:min-w-80" : "slagen:flex-1",
+          !wide && shown !== "start" && "slagen:hidden",
+        )}
+        style={wide ? { flex: `0 1 ${size}%` } : undefined}
       >
         {start}
       </div>
@@ -89,7 +105,17 @@ export function SplitPanes({ wide, start, end, label }: Props) {
           )}
         />
       )}
-      <div className={cn("slagen:flex slagen:min-w-0 slagen:flex-1 slagen:flex-col", wide && "slagen:min-h-0")}>{end}</div>
+      <div
+        {...endProps}
+        hidden={!wide && shown !== "end"}
+        className={cn(
+          "slagen:flex slagen:min-h-0 slagen:min-w-0 slagen:flex-1 slagen:basis-0 slagen:flex-col",
+          wide && "slagen:min-w-88",
+          !wide && shown !== "end" && "slagen:hidden",
+        )}
+      >
+        {end}
+      </div>
     </div>
   );
 }

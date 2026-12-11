@@ -25,7 +25,8 @@ function useComposerText(key: string): [string, (text: string) => void] {
   return [text, update];
 }
 
-export function ConversationPane({ stacked }: { stacked: boolean }) {
+/** In compact mode the workspace's pane switch already says "Conversation", so the header is visually hidden. */
+export function ConversationPane({ compact }: { compact: boolean }) {
   const { state, loadCandidate, newSession, keepRefining } = useSessionContext();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const { storageKey } = usePlayground();
@@ -76,12 +77,14 @@ export function ConversationPane({ stacked }: { stacked: boolean }) {
   return (
     <section
       aria-labelledby="slagen-conversation-title"
-      className={cn(
-        "slagen:flex slagen:min-w-0 slagen:flex-col",
-        stacked ? "slagen:min-h-[480px] slagen:border-b" : "slagen:min-h-0 slagen:flex-1",
-      )}
+      className="slagen:flex slagen:min-h-0 slagen:min-w-0 slagen:flex-1 slagen:flex-col"
     >
-      <div className="slagen:flex slagen:min-h-11 slagen:shrink-0 slagen:items-center slagen:border-b slagen:px-4">
+      <div
+        className={cn(
+          "slagen:flex slagen:min-h-11 slagen:shrink-0 slagen:items-center slagen:border-b slagen:px-4",
+          compact && "slagen:sr-only",
+        )}
+      >
         <h2 id="slagen-conversation-title" className={sectionTitleClassName}>
           Conversation
         </h2>

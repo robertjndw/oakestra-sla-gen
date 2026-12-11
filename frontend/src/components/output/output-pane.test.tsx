@@ -56,7 +56,7 @@ function pane(api: SessionApi) {
     <SessionContext.Provider value={api}>
       <EditorValidationProvider>
         <>
-          <OutputPane stacked={false} />
+          <OutputPane />
           <Thread
             rounds={api.state.rounds}
             activeFormId={null}
