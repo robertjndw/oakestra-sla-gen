@@ -103,7 +103,9 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
     >
       <form
         aria-label="Message composer"
-        className="slagen:flex slagen:flex-col slagen:gap-2"
+        // Sized by the pane, not the viewport. On a wide screen the pane can still be narrow, and
+        // the shortcut hint would wrap into the buttons.
+        className="slagen:@container slagen:flex slagen:flex-col slagen:gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -147,7 +149,7 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
           placeholder={model.placeholder}
           disabled={turnRunning}
         />
-        <div className="slagen:flex slagen:items-center slagen:justify-between slagen:gap-1">
+        <div className="slagen:flex slagen:flex-wrap slagen:items-center slagen:justify-between slagen:gap-1">
           <div className="slagen:flex slagen:min-w-0 slagen:items-center slagen:gap-1">
             <input
               ref={fileInputRef}
@@ -175,7 +177,7 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
             )}
             <Hint kind={model.hint} action={state.sessionId ? "update" : "generate"} />
           </div>
-          <div className="slagen:flex slagen:shrink-0 slagen:items-center slagen:gap-1.5">
+          <div className="slagen:ml-auto slagen:flex slagen:shrink-0 slagen:items-center slagen:gap-1.5">
             {state.sessionId && state.modelSla && (
               <Button
                 type="button"
@@ -206,7 +208,7 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
 
 function Hint({ kind, action }: { kind: ReturnType<typeof composerModel>["hint"]; action: string }) {
   if (!kind) return null;
-  const cls = "slagen:hidden slagen:text-xs slagen:text-muted-foreground slagen:sm:inline";
+  const cls = "slagen:hidden slagen:text-xs slagen:text-muted-foreground slagen:@lg:inline";
   if (kind === "answer-or-change") {
     return <span className={cls}>Answer a question, describe a change, or accept the draft.</span>;
   }
@@ -214,7 +216,7 @@ function Hint({ kind, action }: { kind: ReturnType<typeof composerModel>["hint"]
     return <span className={cls}>Answer at least one question so the model can draft an SLA.</span>;
   }
   return (
-    <span className={cls}>
+    <span className={cn(cls, "slagen:whitespace-nowrap")}>
       <Kbd>{IS_MAC ? "⌘" : "Ctrl"}</Kbd> <Kbd>Enter</Kbd>
       {` to ${action}`}
     </span>

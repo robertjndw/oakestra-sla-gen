@@ -9,11 +9,11 @@ import { useContainerMinWidth } from "@/hooks/use-container-min-width";
 import { SplitPanes, type PaneSide } from "./SplitPanes";
 
 /**
- * 46rem is a bit more than the two pane minimums (20rem + 22rem). The dashboard's sidebar and
+ * 48rem is a bit more than the two pane minimums (24rem + 22rem). The dashboard's sidebar and
  * padding eat about 19rem, so a 1280px window at 100% zoom still gets the split. Narrower than
  * that we show one pane at a time instead of stacking them into a long scrolling page.
  */
-const SPLIT_REM = 46;
+const SPLIT_REM = 48;
 
 const isPaneSide = (v: string): v is PaneSide => v === "start" || v === "end";
 

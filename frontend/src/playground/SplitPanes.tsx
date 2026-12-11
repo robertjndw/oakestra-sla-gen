@@ -76,7 +76,7 @@ export function SplitPanes({ wide, shown, start, end, label, startProps, endProp
           "slagen:flex slagen:min-h-0 slagen:min-w-0 slagen:flex-col",
           // The min widths beat the saved split, so on a narrow window the divider moves toward
           // the middle instead of squashing one pane.
-          wide ? "slagen:min-w-80" : "slagen:flex-1",
+          wide ? "slagen:min-w-96" : "slagen:flex-1",
           !wide && shown !== "start" && "slagen:hidden",
         )}
         style={wide ? { flex: `0 1 ${size}%` } : undefined}
