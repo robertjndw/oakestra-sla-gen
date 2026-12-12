@@ -21,44 +21,41 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run pytest
 
-  # The addon's @oakestra/* dependencies come from GitHub Packages, which needs a token even for
-  # public packages. pnpm only reads it from the user npmrc, which setup-node writes.
+  # @oakestra/* comes from GitHub Packages, which needs a token even for public packages.
+  # setup-node writes it to a user-level .npmrc because pnpm ignores credentials in the repo's.
   addon:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: read
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
-
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: frontend/package.json
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          registry-url: https://npm.pkg.github.com
-          scope: "@oakestra"
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      # No build here: the addon image in the build job runs the same pnpm build, and fails on
-      # a class the addon's Tailwind prefix doesn't cover.
-      - name: Addon checks
-        working-directory: frontend
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm lint
-          pnpm typecheck
-          pnpm test
+          registry-url: https://npm.pkg.github.com
+          scope: "@oakestra"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
 
   build:
     needs: [checks, addon]
     runs-on: ubuntu-latest
     # Only this job pushes images, so checks doesn't get packages: write. On PRs login and push
-    # are skipped. The addon build gets the token as a secret to install its @oakestra/*
-    # packages. Fork PRs only get a read-only token.
+    # are skipped. Fork PRs only get a read-only token.
     permissions:
       contents: read
       packages: write
@@ -72,7 +69,6 @@ jobs:
           - context: frontend
             file: frontend/Dockerfile
             image: oakestra-sla-gen-addon-ui
-            packages: true
     steps:
       - uses: actions/checkout@v7
 
@@ -102,7 +98,9 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
-          secrets: ${{ matrix.packages && format('node_auth_token={0}', secrets.GITHUB_TOKEN) || '' }}
+          # Only the addon image reads it (for @oakestra/* from GitHub Packages); the API image
+          # ignores the secret.
+          secrets: NODE_AUTH_TOKEN=${{ secrets.GITHUB_TOKEN }}
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}

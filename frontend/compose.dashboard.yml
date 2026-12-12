@@ -32,7 +32,7 @@ services:
     build:
       context: .
       secrets:
-        - node_auth_token
+        - NODE_AUTH_TOKEN
     environment:
       API_UPSTREAM: http://sla-gen:8000
     depends_on:
@@ -50,7 +50,7 @@ services:
       - "host.docker.internal:host-gateway"
 
 secrets:
-  node_auth_token:
+  NODE_AUTH_TOKEN:
     environment: NODE_AUTH_TOKEN
 
 networks:

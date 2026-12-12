@@ -1,25 +1,23 @@
 # syntax=docker/dockerfile:1
 #
 # The dashboard addon: the playground's static files plus the proxy to the generator API. The
-# context is this repo's frontend/ folder. The @oakestra/* packages come from GitHub Packages,
-# which needs a token with read:packages even for public packages. Pass it as a build secret so it
-# stays out of the image:
+# context is this repo's frontend/ folder. @oakestra/* comes from GitHub Packages and needs a
+# token. Pass it as a build secret so it stays out of the image:
 #
-#   NODE_AUTH_TOKEN=$(gh auth token) docker buildx build \
-#     --secret id=node_auth_token,env=NODE_AUTH_TOKEN \
+#   NODE_AUTH_TOKEN=$(gh auth token) docker buildx build --secret id=NODE_AUTH_TOKEN \
 #     -f frontend/Dockerfile -t sla-gen-addon-ui frontend
 
 # The output is static files, so build once on the host's platform rather than under emulation.
 FROM --platform=$BUILDPLATFORM node:24-slim AS build
 RUN npm install --global pnpm@12.16.1
-# pnpm ignores registry tokens in the repo's .npmrc, so it goes in the user config. This only
-# writes the placeholder, the real value comes from the secret mounted during install.
+# pnpm only expands ${VAR} in credentials from the user config. This holds the placeholder, the
+# secret mount below provides the value.
 RUN printf '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n' > /root/.npmrc
 WORKDIR /work
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    --mount=type=secret,id=node_auth_token,env=NODE_AUTH_TOKEN,required=true \
+    --mount=type=secret,id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN,required=true \
     pnpm install --frozen-lockfile
 
 COPY . .

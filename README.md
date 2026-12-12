@@ -560,10 +560,9 @@ addon containers aren't running and nginx returned a 502 page instead.
 
 The addon depends on `@oakestra/dashboard-sdk`, `@oakestra/ui`, `@oakestra/api` and
 `@oakestra/eslint-config`, which are published to GitHub Packages, not npmjs.
-`frontend/.npmrc` points the `@oakestra` scope there, but
-GitHub Packages wants a token even for public packages, and pnpm ignores tokens in a repository's
-`.npmrc`. Add a token with `read:packages` to your global pnpm config once, for example the
-one from `gh`:
+`frontend/.npmrc` points the `@oakestra` scope there. GitHub Packages needs a token even for
+public packages, and pnpm ignores tokens in a repository's `.npmrc`, so add one with
+`read:packages` to your global pnpm config once, for example the one from `gh`:
 
 ```sh
 pnpm config set --global //npm.pkg.github.com/:_authToken "$(gh auth token)"
@@ -599,14 +598,18 @@ emitted CSS has a class without the addon's prefix (see [Frontend](#frontend)).
 To build the image yourself, pass the token in as a build secret:
 
 ```sh
-NODE_AUTH_TOKEN=$(gh auth token) docker buildx build \
-  --secret id=node_auth_token,env=NODE_AUTH_TOKEN \
+NODE_AUTH_TOKEN=$(gh auth token) docker buildx build --secret id=NODE_AUTH_TOKEN \
   -f frontend/Dockerfile -t oakestra-sla-gen-addon-ui frontend
 ```
 
-To move to a newer SDK, bump the `@oakestra/*` versions in `frontend/package.json`. pnpm
-holds back versions published less than a day ago; when you install one anyway it adds it to
-`minimumReleaseAgeExclude` in `frontend/pnpm-workspace.yaml`, so commit that file too.
+To move to a newer SDK, bump the `@oakestra/*` versions in `frontend/package.json` and run
+`pnpm --dir frontend install`. `minimumReleaseAgeExclude` in `frontend/pnpm-workspace.yaml` lets
+`@oakestra/*` through on the day it's published.
+
+To build against unreleased dashboard changes, run `pnpm pack:local` in dashboard-v2, then
+`pnpm --dir frontend deps:local`. It installs the packed tarballs without touching
+`pnpm-workspace.yaml` or the lockfile; `pnpm --dir frontend deps:published` switches back. Set
+`DASHBOARD_DIR` if the dashboard isn't next to this repository.
 
 The dashboard takes the addon's version from the addons manager's list, not from the build,
 and offers open dashboards a reload when it changes. With the mock

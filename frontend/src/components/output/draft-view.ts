@@ -97,6 +97,7 @@ export function clearViewedDraft(): void {
 export const OUTPUT_PANE_ID = "sla-output";
 
 /** Bubbles up from the SLA pane to the workspace, which switches to it in compact mode. */
+// An event name, not a class. oakestra-style-ignore unused-class
 export const REVEAL_OUTPUT_EVENT = "slagen:reveal-output";
 
 /**
