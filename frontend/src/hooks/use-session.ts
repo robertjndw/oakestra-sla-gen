@@ -1,10 +1,10 @@
 import { useCallback, useReducer, useRef } from "react";
-import { deleteSession, runTurn } from "@/lib/api";
 import type { SessionResult } from "@/lib/api";
 import type { QuestionAnswer } from "@/lib/answers";
 import { DEFAULT_SETTINGS } from "@/lib/constants";
 import { describeChanges, diffSlas, firstDraftLine, slaText } from "@/lib/sla";
 import type { Attempt, Clarification, InputFile, Settings, Sla } from "@/lib/types";
+import { usePlaygroundApi } from "./use-playground-api";
 
 /** What the user did with a question list when it was closed. */
 export interface FrozenAnswers {
@@ -311,7 +311,7 @@ function applyResponse(
       const msgs = list.map((d) => d.msg || JSON.stringify(d));
       round = notice(
         state,
-        "The server rejected the request",
+        "Could not send the message",
         msgs.join("; ") || "Check the settings and try again.",
       );
       break;
@@ -319,7 +319,7 @@ function applyResponse(
     case 502:
       round = notice(
         state,
-        "The model server returned an error",
+        "Could not get a draft from the model server",
         detail,
         "Check that LM Studio (or your OpenAI-compatible server) is running and reachable from the playground, then send again.",
       );
@@ -343,13 +343,13 @@ function applyResponse(
     case 0:
       round = notice(
         state,
-        "Can't reach the playground server",
+        "Could not reach the playground server",
         detail,
         "Check that the API is running (oakestra-sla-gen serve).",
       );
       break;
     default:
-      round = notice(state, "Something went wrong", detail || `The server answered with status ${res.status}.`);
+      round = notice(state, "Could not get a reply from the server", detail || `The server answered with status ${res.status}.`);
   }
   return { ...base, restoredInput: restored, nextId: state.nextId + 1, rounds: [...rounds, round] };
 }
@@ -486,6 +486,7 @@ export function useSessionController(
   init: () => SessionState = initialState,
   { fixedCustomerId = null, seed = null }: SessionOptions = {},
 ): SessionApi {
+  const { runTurn, deleteSession } = usePlaygroundApi();
   const [state, dispatch] = useReducer(sessionReducer, undefined, init);
   const tokenRef = useRef(0);
   const { sessionId, turnRunning, settings } = state;
@@ -525,7 +526,7 @@ export function useSessionController(
       );
       dispatch({ type: "response", token, res, first, message, file: opts.file });
     },
-    [turnRunning, sessionId, settings, fixedCustomerId],
+    [turnRunning, sessionId, settings, fixedCustomerId, runTurn],
   );
 
   const send = useCallback(
@@ -564,7 +565,7 @@ export function useSessionController(
       if (sessionId) void deleteSession(sessionId);
       dispatch({ type: "open-history", token, title: entry.title, sla: entry.sla });
     },
-    [sessionId],
+    [sessionId, deleteSession],
   );
 
   const newSession = useCallback(() => {
@@ -572,7 +573,7 @@ export function useSessionController(
     const token = ++tokenRef.current;
     if (sessionId) void deleteSession(sessionId);
     dispatch({ type: "new-session", token });
-  }, [sessionId, seed, openFromHistory]);
+  }, [sessionId, seed, openFromHistory, deleteSession]);
 
   return {
     state,

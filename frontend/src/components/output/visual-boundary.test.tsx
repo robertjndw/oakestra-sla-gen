@@ -17,10 +17,10 @@ describe("VisualBoundary", () => {
     );
 
     const { rerender } = render(view(bad));
-    expect(screen.getByText(/can't be drawn/)).toBeInTheDocument();
+    expect(screen.getByText("Could not draw the SLA")).toBeInTheDocument();
 
     rerender(view({ applications: [] }));
-    expect(screen.queryByText(/can't be drawn/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Could not draw the SLA")).not.toBeInTheDocument();
     spy.mockRestore();
   });
 });

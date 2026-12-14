@@ -1,5 +1,6 @@
 import { createRef, useState, type ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderInShell } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SessionContext } from "@/hooks/session-context";
@@ -53,7 +54,7 @@ function Harness({ api, form }: { api: SessionApi; form?: boolean }) {
   );
 }
 
-const wrap = (n: ReactNode) => render(<>{n}</>);
+const wrap = (n: ReactNode) => renderInShell(<>{n}</>);
 
 describe("composerModel", () => {
   const base = { sessionId: null, turnRunning: false, hasModelDraft: false, form: null, text: "", inputFile: null };

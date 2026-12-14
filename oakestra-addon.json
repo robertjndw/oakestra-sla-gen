@@ -1,6 +1,6 @@
 {
   "name": "sla-generator",
-  "description": "Generate verified Oakestra SLAs from a free-text description. HTTP API on port 8000, browser playground UI on port 8080.",
+  "description": "Generate verified Oakestra SLAs from a free-text description. HTTP API on port 8000, playground in the Oakestra dashboard.",
   "services": [
     {
       "service_name": "sla_gen",
@@ -13,16 +13,6 @@
         "OPENAI_API_KEY": "lm-studio",
         "OAKESTRA_SLA_MODEL": "qwen/qwen3.8-27b",
         "OAKESTRA_SLA_METHOD": "prompt"
-      }
-    },
-    {
-      "service_name": "sla_gen_frontend",
-      "image": "ghcr.io/robertjndw/oakestra-sla-gen-frontend:latest",
-      "ports": {
-        "8080/tcp": "8080"
-      },
-      "environment": {
-        "API_UPSTREAM": "http://root_sla_gen:8000"
       }
     },
     {

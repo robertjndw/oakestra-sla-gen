@@ -5,17 +5,14 @@ import { ChangeSet, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { Button, Label, Switch, useColorScheme } from "@oakestra/ui";
 import { useEffect, useId, useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { plural } from "@/lib/format";
 import type { DiffBase } from "./diff-base";
 import { ProblemsList } from "./problems-list";
 import type { ProblemItem } from "./problems";
 import { toDiagnostics } from "./problems";
 import { jsonTokenColors } from "./syntax-plugin";
-import { useIsDark } from "@/hooks/use-is-dark";
 
 interface Props {
   text: string;
@@ -35,6 +32,8 @@ interface Props {
   onReset: () => void;
 }
 
+// CodeMirror styles live outside Tailwind, so they read the shell's variables directly. The
+// variables are the dashboard's tokens, so the editor follows its light and dark themes.
 function editorTheme(dark: boolean) {
   return EditorView.theme(
     {
@@ -45,11 +44,18 @@ function editorTheme(dark: boolean) {
         fontSize: "12.5px",
       },
       ".cm-scroller": {
-        // The wrapper below sets this from the theme. var(--font-mono) would miss: the prefix
-        // renames theme variables, and in the dashboard the font comes from the shell's theme.
-        fontFamily: "var(--sla-code-font)",
+        // The shell's own variable: the addon's --font-mono is renamed by the Tailwind prefix.
+        fontFamily: "var(--font-code)",
         lineHeight: "1.6",
       },
+      // The JSON language's fallback highlighter puts light-only colours on the same spans
+      // (and inside them), and CodeMirror injects it unlayered, so the token colours need
+      // !important to win. See syntax-plugin.ts.
+      ".cm-syn-key, .cm-syn-key *": { color: "var(--foreground) !important" },
+      ".cm-syn-str, .cm-syn-str *": { color: "var(--success) !important" },
+      ".cm-syn-num, .cm-syn-num *": { color: "var(--info) !important" },
+      ".cm-syn-lit, .cm-syn-lit *": { color: "var(--chart-4) !important" },
+      ".cm-syn-punc, .cm-syn-punc *": { color: "var(--muted-foreground) !important" },
       ".cm-content": { caretColor: "var(--foreground)" },
       "&.cm-focused": { outline: "none" },
       ".cm-cursor": { borderLeftColor: "var(--foreground)" },
@@ -80,14 +86,14 @@ function editorTheme(dark: boolean) {
         background: "color-mix(in oklab, var(--primary) 24%, transparent)",
       },
       ".cm-deletedChunk": {
-        backgroundColor: "var(--sla-rust-soft)",
+        backgroundColor: "color-mix(in oklab, var(--destructive) 10%, transparent)",
         color: "var(--foreground)",
       },
       "& .cm-deletedChunk .cm-deletedText, &.cm-merge-b .cm-deletedText": {
-        background: "color-mix(in oklab, var(--sla-rust) 24%, transparent)",
+        background: "color-mix(in oklab, var(--destructive) 24%, transparent)",
       },
       "&.cm-merge-b .cm-changedLineGutter": { background: "var(--primary)" },
-      "& .cm-deletedLineGutter": { background: "var(--sla-rust)" },
+      "& .cm-deletedLineGutter": { background: "var(--destructive)" },
     },
     { dark },
   );
@@ -136,7 +142,7 @@ export default function CodeView({
   onChange,
   onReset,
 }: Props) {
-  const dark = useIsDark();
+  const dark = useColorScheme() === "dark";
   const switchId = useId();
   const [view, setView] = useState<EditorView | null>(null);
   const theme = useMemo(() => editorTheme(dark), [dark]);
@@ -183,7 +189,7 @@ export default function CodeView({
   return (
     <div className="slagen:flex slagen:min-h-0 slagen:flex-1 slagen:flex-col">
       <div className="slagen:relative slagen:min-h-80 slagen:flex-1">
-        <div className="slagen:absolute slagen:inset-0 slagen:[--sla-code-font:--theme(--font-mono)]">
+        <div className="slagen:absolute slagen:inset-0">
           <CodeMirror
             value={text}
             height="100%"
@@ -215,7 +221,7 @@ export default function CodeView({
                 disabled={!view}
                 onClick={() => view && goToPreviousChunk(view)}
               >
-                <ChevronUpIcon />
+                <ChevronUpIcon aria-hidden />
               </Button>
               <Button
                 type="button"
@@ -225,13 +231,13 @@ export default function CodeView({
                 disabled={!view}
                 onClick={() => view && goToNextChunk(view)}
               >
-                <ChevronDownIcon />
+                <ChevronDownIcon aria-hidden />
               </Button>
             </div>
           )}
           {diff && (
             <div className="slagen:flex slagen:items-center slagen:gap-2">
-              <Switch id={switchId} size="sm" checked={showDiff} onCheckedChange={onShowDiffChange} />
+              <Switch id={switchId} checked={showDiff} onCheckedChange={onShowDiffChange} />
               <Label htmlFor={switchId} className="slagen:font-normal">
                 Show changes
               </Label>

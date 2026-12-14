@@ -1,4 +1,4 @@
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { EmptyState } from "@oakestra/ui";
 
 interface Props {
   turnRunning: boolean;
@@ -15,7 +15,7 @@ function copyFor({ turnRunning, hasSession }: Props): { title: string; text: str
   if (hasSession) {
     return {
       title: "No draft yet",
-      text: "Answer the questions on the left so the model has enough to go on.",
+      text: "Answer the questions in the conversation so the model has enough to go on.",
     };
   }
   return {
@@ -26,12 +26,5 @@ function copyFor({ turnRunning, hasSession }: Props): { title: string; text: str
 
 export function EmptyOutput(props: Props) {
   const { title, text } = copyFor(props);
-  return (
-    <Empty className="slagen:my-auto">
-      <EmptyHeader>
-        <EmptyTitle className="slagen:text-base">{title}</EmptyTitle>
-        <EmptyDescription>{text}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
+  return <EmptyState className="slagen:my-auto" headingLevel={3} title={title} description={text} />;
 }

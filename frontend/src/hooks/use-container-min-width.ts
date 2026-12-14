@@ -6,7 +6,7 @@ const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSi
 
 /**
  * Whether the element given to the returned ref is at least `minRem` wide. The JS twin of a
- * container query: the playground follows the space its host gives it, not the viewport.
+ * container query: the playground follows the space the page gives it, not the viewport.
  */
 export function useContainerMinWidth<T extends HTMLElement>(minRem: number): [(el: T | null) => void, boolean] {
   const [el, setEl] = useState<T | null>(null);

@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import {
-  DEFAULT_SETTINGS,
-  MAX_RETRIES,
-  MIN_RETRIES,
-  SESSION_SAVE_DEBOUNCE_MS,
-  SESSION_STORAGE_KEY,
-  SETTINGS_STORAGE_KEY,
-} from "@/lib/constants";
+import { MAX_RETRIES, MIN_RETRIES, SESSION_SAVE_DEBOUNCE_MS } from "@/lib/constants";
 import { isObject, readStored, removeStored, writeStored } from "@/lib/storage";
 import type { Settings } from "@/lib/types";
 import { initialState, reopenLostForm, type RestoredInput, type Round, type SessionState } from "./use-session";
@@ -135,28 +128,17 @@ export function fromSnapshot(snap: SessionSnapshot, storedSettings: Settings): S
   };
 }
 
-/** Where the settings (localStorage) and the session snapshot (sessionStorage) are kept. */
-export interface PersistKeys {
-  settings: string;
-  session: string;
-}
-
-const DEFAULT_KEYS: PersistKeys = { settings: SETTINGS_STORAGE_KEY, session: SESSION_STORAGE_KEY };
-
-/** Initial state for the app: the last snapshot of this tab, or a fresh session with saved settings. */
-export function restoreSession(keys: PersistKeys = DEFAULT_KEYS): SessionState {
-  const settings = readStored("local", keys.settings, DEFAULT_SETTINGS, isSettings);
-  const snap = readStored<SessionSnapshot | null>("session", keys.session, null, isSnapshot);
+/**
+ * Initial state for a playground: the last snapshot of this tab, or a fresh session with the
+ * user's saved settings. The snapshot lives in sessionStorage, so a reload keeps the conversation
+ * but a second tab starts fresh.
+ */
+export function restoreSession(sessionKey: string, settings: Settings): SessionState {
+  const snap = readStored<SessionSnapshot | null>("session", sessionKey, null, isSnapshot);
   return snap ? fromSnapshot(snap, settings) : { ...initialState(), settings };
 }
 
-export function usePersistSession(state: SessionState, keys: PersistKeys = DEFAULT_KEYS): void {
-  const { settings } = state;
-  const { settings: settingsKey, session: sessionKey } = keys;
-  useEffect(() => {
-    writeStored("local", settingsKey, settings);
-  }, [settings, settingsKey]);
-
+export function usePersistSession(state: SessionState, sessionKey: string): void {
   // Debounced because the snapshot carries every draft, too much to stringify per keystroke.
   const pending = useRef<SessionState | null>(null);
   const flush = useCallback(() => {

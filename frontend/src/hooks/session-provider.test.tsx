@@ -1,13 +1,13 @@
-import { act, render, screen } from "@testing-library/react";
+import { renderInHost } from "@oakestra/dashboard-sdk/testing";
+import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { HostProvider } from "@/host/host-provider";
-import type { PlaygroundHost } from "@/host/host-context";
-import { SESSION_STORAGE_KEY, SETTINGS_STORAGE_KEY } from "@/lib/constants";
+import { PlaygroundContext, playgroundStorageKey, type PlaygroundConfig } from "@/playground/playground-context";
+import { readPreference, savedPreferences } from "@/test/utils";
 import { useSessionContext } from "./session-context";
 import { SessionProvider } from "./session-provider";
 
 function Probe() {
-  const { state, newSession, openFromHistory } = useSessionContext();
+  const { state, newSession, openFromHistory, setSettings } = useSessionContext();
   return (
     <>
       <output data-testid="probe">
@@ -15,20 +15,30 @@ function Probe() {
       </output>
       <button onClick={() => openFromHistory({ title: "other", sla: "{}" })}>open other</button>
       <button onClick={newSession}>new session</button>
+      <button onClick={() => setSettings({ ...state.settings, maxRetries: 4 })}>four attempts</button>
     </>
   );
 }
 
-const probe = () => JSON.parse(screen.getByTestId("probe").textContent!);
+interface Probed {
+  seed: string | null;
+  sla: string;
+  retries: number;
+}
+const probe = () => JSON.parse(screen.getByTestId("probe").textContent) as Probed;
 const click = (name: string) => act(() => screen.getByRole("button", { name }).click());
 
-function renderWith(host: Partial<PlaygroundHost>) {
-  render(
-    <HostProvider host={host}>
+const storageKey = playgroundStorageKey("org-1", "test-user", "page");
+const SESSION_STORAGE_KEY = storageKey("session");
+
+function renderWith(config: Partial<PlaygroundConfig>, preferences = savedPreferences({})) {
+  renderInHost(
+    <PlaygroundContext value={{ storageKey, fixedCustomerId: null, ...config }}>
       <SessionProvider>
         <Probe />
       </SessionProvider>
-    </HostProvider>,
+    </PlaygroundContext>,
+    { preferences },
   );
   return probe();
 }
@@ -40,8 +50,8 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-describe("SessionProvider with a host", () => {
-  it("opens the host's seed SLA when nothing was restored", () => {
+describe("SessionProvider", () => {
+  it("opens the page's seed SLA when nothing was restored", () => {
     expect(renderWith({ seed })).toMatchObject({ seed: "from the dashboard", sla: seed.sla });
   });
 
@@ -66,11 +76,16 @@ describe("SessionProvider with a host", () => {
     expect(renderWith({ seed })).toMatchObject({ seed: null, sla: "{}" });
   });
 
-  it("reads and writes storage under the host's keys", () => {
-    localStorage.setItem("dash-settings", JSON.stringify({ maxRetries: 7, customerId: "", checkImages: true }));
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ maxRetries: 2, customerId: "", checkImages: true }));
-    const out = renderWith({ storageKey: (name) => `dash-${name}` });
-    expect(out.retries).toBe(7);
+  it("starts with the settings the user chose last, and remembers new ones", () => {
+    const preferences = savedPreferences({ "session-settings": { maxRetries: 7, customerId: "", checkImages: true } });
+    expect(renderWith({}, preferences).retries).toBe(7);
+    click("four attempts");
+    expect(readPreference(preferences, "session-settings")).toMatchObject({ maxRetries: 4 });
+  });
+
+  it("falls back to the defaults for saved settings that are no longer valid", () => {
+    const preferences = savedPreferences({ "session-settings": { maxRetries: 99, customerId: "", checkImages: true } });
+    expect(renderWith({}, preferences).retries).toBe(3);
   });
 });
 

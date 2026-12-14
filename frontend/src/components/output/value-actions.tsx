@@ -1,7 +1,7 @@
+import { useNotify } from "@oakestra/dashboard-sdk";
+import { Button } from "@oakestra/ui";
 import { CheckIcon, CopyIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { useHost } from "@/host/host-context";
 import { copyWithNotice } from "@/lib/file-actions";
 
 // Tailwind only sees whole class names, so each hover group gets its own spelled-out set.
@@ -13,11 +13,12 @@ const REVEAL_ON = {
 const ICON_BUTTON = "slagen:-my-1 slagen:size-5 slagen:align-middle slagen:text-muted-foreground slagen:hover:text-foreground";
 
 /**
- * Copies `value` and confirms with a notification. Hidden until its row is hovered or holds focus, but
- * always in the tab order, and always visible on touch screens, which have no hover.
+ * Copies `value` and confirms with a notification. Hidden until its row is hovered or holds focus,
+ * but always in the tab order, and always visible on touch screens, which have no hover. Not
+ * @oakestra/ui's CopyButton: that one is always visible and has no fallback for plain http.
  */
-export function CopyButton({ value, what, group = "row" }: { value: string; what: string; group?: "row" | "env" }) {
-  const { notify } = useHost();
+export function CopyValueButton({ value, what, group = "row" }: { value: string; what: string; group?: "row" | "env" }) {
+  const notify = useNotify();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -32,11 +33,11 @@ export function CopyButton({ value, what, group = "row" }: { value: string; what
       size="icon-xs"
       aria-label={`Copy ${what}`}
       className={`${ICON_BUTTON} slagen:ml-1 slagen:opacity-0 slagen:focus-visible:opacity-100 slagen:pointer-coarse:opacity-100 ${REVEAL_ON[group]}`}
-      onClick={async () => {
-        if (await copyWithNotice(value, what, notify)) setCopied(true);
+      onClick={() => {
+        void copyWithNotice(value, what, notify).then((ok) => ok && setCopied(true));
       }}
     >
-      {copied ? <CheckIcon /> : <CopyIcon />}
+      {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
     </Button>
   );
 }
@@ -51,7 +52,7 @@ export function RevealButton({ revealed, what, onToggle }: { revealed: boolean; 
       className={`${ICON_BUTTON} slagen:ml-1`}
       onClick={onToggle}
     >
-      {revealed ? <EyeOffIcon /> : <EyeIcon />}
+      {revealed ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}
     </Button>
   );
 }

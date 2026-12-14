@@ -1,9 +1,8 @@
+import { Button, Textarea } from "@oakestra/ui";
 import { LocateFixedIcon } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { highlightField, releaseFields, unhighlightField, useServiceMounted } from "@/components/output/field-highlight";
 import { focusField } from "@/components/output/focus-service";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { answeredText, type QuestionAnswer } from "@/lib/answers";
 import { describeFieldRef, parseFieldRef, type FieldRef } from "@/lib/field-ref";
 import type { FrozenAnswers } from "@/hooks/use-session";
@@ -28,7 +27,7 @@ export function QuestionForm({ questions, answers, onChange, frozen, interactive
   useEffect(() => () => releaseFields(refs), [refs]);
 
   return (
-    <ol className="slagen:divide-y slagen:overflow-hidden slagen:rounded-lg slagen:border slagen:bg-card" aria-label="Questions from the model">
+    <ol className="slagen:divide-y slagen:overflow-hidden slagen:rounded-lg slagen:border" aria-label="Questions from the model">
       {questions.map((q, i) => {
         const answer = answers[i] ?? { mode: q.assumption ? "keep" : "answer", text: "" };
         const ref = refs[i];
@@ -40,7 +39,7 @@ export function QuestionForm({ questions, answers, onChange, frozen, interactive
             onPointerLeave={() => unhighlightField(ref, "hover")}
             onFocus={() => highlightField(ref, "focus")}
             onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) unhighlightField(ref, "focus");
+              if (!e.currentTarget.contains(e.relatedTarget)) unhighlightField(ref, "focus");
             }}
           >
             <span aria-hidden className="slagen:w-3 slagen:shrink-0 slagen:text-right slagen:text-muted-foreground slagen:text-xs slagen:tabular-nums slagen:leading-5">
@@ -99,7 +98,7 @@ function ShowField({ fieldRef }: { fieldRef: FieldRef }) {
       aria-label={`Show ${describeFieldRef(fieldRef)}`}
       onClick={() => focusField(fieldRef)}
     >
-      <LocateFixedIcon />
+      <LocateFixedIcon aria-hidden />
       Show
     </Button>
   );
@@ -108,7 +107,7 @@ function ShowField({ fieldRef }: { fieldRef: FieldRef }) {
 function Assumed({ text }: { text: string }) {
   return (
     <p className="slagen:min-w-0 slagen:text-sm">
-      <span className="slagen:mr-2 slagen:text-amber slagen:text-xs slagen:font-medium">Assumed</span>
+      <span className="slagen:mr-2 slagen:text-xs slagen:font-medium slagen:text-muted-foreground">Assumed</span>
       {text}
     </p>
   );
@@ -134,6 +133,8 @@ function AnswerBox({
       aria-label={`Answer to question ${n}`}
       placeholder={placeholder}
       value={value}
+      // The box only appears because Change was just clicked, so typing can start right away.
+      // eslint-disable-next-line jsx-a11y/no-autofocus
       autoFocus={autoFocus}
       onChange={(e) => onChange(e.target.value)}
     />
@@ -187,11 +188,11 @@ function AssumptionAnswer({
       // Anything typed stays open so the answer is still visible. Focus moving to the "keep"
       // link counts as staying inside, otherwise the link would vanish while it gets focus.
       onBlur={(e) => {
-        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        if (e.currentTarget.contains(e.relatedTarget)) return;
         if (!answer.text.trim()) onChange({ mode: "keep" });
       }}
     >
-      {/* The text box only appears because Change was just clicked, so typing can start right away. */}
+      {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the box only appears because Change was just clicked */}
       <AnswerBox n={n} placeholder="Your answer" value={answer.text} onChange={(text) => onChange({ text })} autoFocus />
       <Button
         type="button"
@@ -211,7 +212,7 @@ function AssumptionAnswer({
 
 function Reply({ q, answer, keepAll }: { q: Clarification; answer?: QuestionAnswer; keepAll: boolean }) {
   const text = keepAll || !answer ? "" : answeredText(answer);
-  if (text) return <p className="slagen:text-sm slagen:text-primary">{`You: ${text}`}</p>;
+  if (text) return <p className="slagen:text-sm slagen:font-medium">{`You: ${text}`}</p>;
   return (
     <p className="slagen:text-muted-foreground slagen:text-sm">
       {q.assumption ? `Kept: ${q.assumption}` : "Left to the model"}

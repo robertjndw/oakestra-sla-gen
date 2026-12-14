@@ -2,31 +2,26 @@ import { parsePorts } from "@/lib/sla";
 import type { ServiceLink } from "@/lib/sla";
 import type { ServiceEntry } from "@/lib/types";
 
-export const NODE_W = 184;
-export const NODE_H = 64;
-export const OUTSIDE_W = 92;
-export const OUTSIDE_H = 36;
-const GAP_X = 96;
-const GAP_Y = 24;
-const PAD = 16;
-
 export const serviceId = (s: Pick<ServiceEntry, "ai" | "mi">) => `svc-${s.ai}-${s.mi}`;
 
-export interface MapLayout {
-  positions: Record<string, { x: number; y: number }>;
-  /** Present when at least one service opens a port. */
-  outside: { x: number; y: number } | null;
+export const OUTSIDE_ID = "outside";
+
+export interface MapStructure {
+  /** Column of every service, by serviceId. */
+  columns: Record<string, number>;
+  /** Column of the "Outside" node, present when at least one service opens a port. */
+  outside: number | null;
   /** Ids of services that open ports, in list order. */
   exposed: string[];
-  height: number;
 }
 
 /**
  * Column = longest chain of callers above a service, so entry points sit on the left and
- * whatever they depend on fans out to the right. Positions are deterministic so the map does
- * not jump around while the user types.
+ * whatever they depend on fans out to the right. The graph's own layout would rank by edges too,
+ * but fixed columns keep the map from jumping around while the user types, and keep the outside
+ * world left of everything.
  */
-export function computeMapLayout(list: ServiceEntry[], links: ServiceLink[]): MapLayout {
+export function mapStructure(list: ServiceEntry[], links: ServiceLink[]): MapStructure {
   const exposed = list.filter((s) => parsePorts(s.ms.port).length).map(serviceId);
   const preds = new Map<ServiceEntry, ServiceEntry[]>();
   for (const s of list) preds.set(s, []);
@@ -44,27 +39,11 @@ export function computeMapLayout(list: ServiceEntry[], links: ServiceLink[]): Ma
     return d;
   };
 
-  const columns: ServiceEntry[][] = [];
-  for (const s of list) (columns[depthOf(s, [])] ??= []).push(s);
-  const dense = columns.filter(Boolean);
-  if (!dense.length) return { positions: {}, outside: null, exposed, height: 0 };
-
-  const tallest = Math.max(...dense.map((c) => c.length));
-  const height = PAD * 2 + tallest * NODE_H + (tallest - 1) * GAP_Y;
   const hasOutside = exposed.length > 0;
-  const x0 = PAD + (hasOutside ? OUTSIDE_W + GAP_X : 0);
-  const positions: MapLayout["positions"] = {};
-  dense.forEach((col, ci) => {
-    const colH = col.length * NODE_H + (col.length - 1) * GAP_Y;
-    const top = (height - colH) / 2;
-    col.forEach((s, ri) => {
-      positions[serviceId(s)] = { x: x0 + ci * (NODE_W + GAP_X), y: top + ri * (NODE_H + GAP_Y) };
-    });
-  });
-  return {
-    positions,
-    outside: hasOutside ? { x: PAD, y: (height - OUTSIDE_H) / 2 } : null,
-    exposed,
-    height,
-  };
+  const used = [...new Set(list.map((s) => depthOf(s, [])))].sort((a, b) => a - b);
+  // Columns are dense: a depth nobody has would be an empty gap in the map.
+  const dense = new Map(used.map((d, i) => [d, i + (hasOutside ? 1 : 0)]));
+  const columns: Record<string, number> = {};
+  for (const s of list) columns[serviceId(s)] = dense.get(depthOf(s, [])) ?? 0;
+  return { columns, outside: hasOutside ? 0 : null, exposed };
 }

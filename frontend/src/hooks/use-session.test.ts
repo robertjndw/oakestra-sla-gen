@@ -1,3 +1,4 @@
+import { createFakeBackend, json, type FakeBackend } from "@oakestra/dashboard-sdk/testing";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -13,6 +14,7 @@ import {
 import type { SessionResult } from "@/lib/api";
 import { TURN_POLL_INTERVAL_MS } from "@/lib/constants";
 import type { Attempt, Sla } from "@/lib/types";
+import { hostWrapper } from "@/test/utils";
 
 const slaV1: Sla = { applications: [{ application_name: "a", microservices: [{ microservice_name: "web", memory: 512 }] }] };
 const slaV2: Sla = { applications: [{ application_name: "a", microservices: [{ microservice_name: "web", memory: 1024 }] }] };
@@ -190,9 +192,9 @@ describe("status branches", () => {
 
   it.each([
     [409, "Still working on the previous message"],
-    [502, "The model server returned an error"],
-    [0, "Can't reach the playground server"],
-    [500, "Something went wrong"],
+    [502, "Could not get a draft from the model server"],
+    [0, "Could not reach the playground server"],
+    [500, "Could not get a reply from the server"],
   ])("status %i", (status, title) => {
     const s = run(initialState(), start(1), fail(status, { detail: "d" }));
     const r = last(s);
@@ -323,58 +325,58 @@ describe("progress polling", () => {
   }
   let post: Deferred | null;
   let attempts: Attempt[];
-  let polls: string[];
-  let postBodies: Record<string, unknown>[];
   /** Answers each progress poll; tests swap it to delay or fail one. */
-  let pollReply: () => Promise<Response>;
-
-  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  let pollReply: () => unknown;
+  let backend: FakeBackend;
+  const polls = () => backend.calls.filter((call) => call.method === "GET").map((call) => call.path);
+  const postBodies = () =>
+    backend.calls.filter((call) => call.method === "POST").map((call) => call.body as Record<string, unknown>);
 
   beforeEach(() => {
     vi.useFakeTimers();
     post = null;
     attempts = [];
-    polls = [];
-    postBodies = [];
-    pollReply = () => Promise.resolve(json({ attempts }));
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string, init: RequestInit) => {
-        if (init.method === "GET") {
-          polls.push(url);
-          return pollReply();
-        }
-        if (init.method === "DELETE") return Promise.resolve(new Response(null, { status: 204 }));
-        postBodies.push(JSON.parse(init.body as string));
-        return new Promise<Response>((resolve) => {
-          post = { resolve };
-        });
-      }),
-    );
+    pollReply = () => json({ attempts });
+    const deferPost = () =>
+      new Promise<Response>((resolve) => {
+        post = { resolve };
+      });
+    backend = createFakeBackend({
+      "GET /playground/turns/:id": () => pollReply(),
+      "DELETE /playground/sessions/:id": () => undefined,
+      "POST /playground/sessions": deferPost,
+      "POST /playground/sessions/:id/answer": deferPost,
+    });
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
   });
 
+  /** The controller as a page has it: on the addon client of a host talking to the fake backend. */
+  const renderController = (...args: Parameters<typeof useSessionController>) =>
+    renderHook(() => useSessionController(...args), { wrapper: hostWrapper(backend) });
+
   const tick = () => act(() => vi.advanceTimersByTimeAsync(TURN_POLL_INTERVAL_MS));
+  // The fake backend records a request once it has read the body, a few microtasks after the send.
+  const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
   const pendingAttempts = (s: SessionState) => {
     const r = s.rounds.find((x) => x.kind === "pending");
     return r?.kind === "pending" ? r.attempts : null;
   };
 
   it("polls the turn the request was sent with until the response arrives", async () => {
-    const { result } = renderHook(() => useSessionController());
+    const { result } = renderController();
     let sent!: Promise<void>;
     act(() => {
       sent = result.current.send("an nginx server");
     });
-    const turnId = postBodies[0].turn_id as string;
+    await flush();
+    const turnId = postBodies()[0]?.turn_id as string;
     expect(turnId).toMatch(/^[0-9a-f]{32}$/);
 
     await tick();
-    expect(polls).toEqual([`/api/playground/turns/${turnId}`]);
+    expect(polls()).toEqual([`/playground/turns/${turnId}`]);
     expect(pendingAttempts(result.current.state)).toEqual([]);
 
     attempts = [{ attempt: 1, errors: ["bad port"] }];
@@ -385,31 +387,30 @@ describe("progress polling", () => {
       post!.resolve(json({ session_id: "s1", sla: slaV1, questions: [], attempts: [...attempts, { attempt: 2, errors: [] }] }));
       await sent;
     });
-    const count = polls.length;
+    const count = polls().length;
     await tick();
     await tick();
-    expect(polls).toHaveLength(count);
+    expect(polls()).toHaveLength(count);
     expect(result.current.state.rounds.at(-1)?.kind).toBe("draft");
   });
 
-  it("sends the host's fixed customer ID instead of the setting", async () => {
-    const { result } = renderHook(() =>
-      useSessionController(() => ({ ...initialState(), settings: { ...initialState().settings, customerId: "mine" } }), {
-        fixedCustomerId: "acme",
-      }),
-    );
+  it("sends the playground's fixed customer ID instead of the setting", async () => {
+    const { result } = renderController(() => ({ ...initialState(), settings: { ...initialState().settings, customerId: "mine" } }), {
+      fixedCustomerId: "acme",
+    });
     act(() => {
       void result.current.send("hi");
     });
-    expect(postBodies[0].customer_id).toBe("acme");
+    await flush();
+    expect(postBodies()[0]?.customer_id).toBe("acme");
   });
 
   it("keeps polling through a 404 from before the request reached the server", async () => {
     pollReply = () => {
-      pollReply = () => Promise.resolve(json({ attempts }));
-      return Promise.resolve(json({ detail: "unknown turn" }, 404));
+      pollReply = () => json({ attempts });
+      return json({ detail: "unknown turn" }, { status: 404 });
     };
-    const { result } = renderHook(() => useSessionController());
+    const { result } = renderController();
     act(() => {
       void result.current.send("hi");
     });
@@ -421,16 +422,16 @@ describe("progress polling", () => {
   });
 
   it("stops polling on New session", async () => {
-    const { result } = renderHook(() => useSessionController());
+    const { result } = renderController();
     act(() => {
       void result.current.send("hi");
     });
     await tick();
     act(() => result.current.newSession());
-    const count = polls.length;
+    const count = polls().length;
     await tick();
     await tick();
-    expect(polls).toHaveLength(count);
+    expect(polls()).toHaveLength(count);
     expect(result.current.state.rounds).toEqual([]);
   });
 
@@ -440,7 +441,7 @@ describe("progress polling", () => {
       new Promise<Response>((resolve) => {
         answerPoll = resolve;
       });
-    const { result } = renderHook(() => useSessionController());
+    const { result } = renderController();
     let sent!: Promise<void>;
     act(() => {
       sent = result.current.send("hi");
@@ -452,11 +453,12 @@ describe("progress polling", () => {
       await sent;
     });
     const settled = result.current.state;
-    await act(async () => {
+    await act(() => {
       answerPoll!(json({ attempts: [{ attempt: 1, errors: ["late"] }] }));
+      return Promise.resolve();
     });
     expect(result.current.state).toBe(settled);
     await tick();
-    expect(polls).toHaveLength(1);
+    expect(polls()).toHaveLength(1);
   });
 });

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
+import { renderInShell } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QuestionForm } from "@/components/conversation/question-form";
@@ -48,7 +49,7 @@ const row = (name: string, field: string) => card(name).querySelector<HTMLElemen
 describe("ServiceCard secrets", () => {
   it("hides secret values until revealed", async () => {
     const user = userEvent.setup();
-    render(<Cards />);
+    renderInShell(<Cards />);
     expect(screen.queryByText("ordersecret")).toBeNull();
     expect(screen.getByText("10.30.0.1", { selector: "span" })).toBeInTheDocument();
 
@@ -60,7 +61,7 @@ describe("ServiceCard secrets", () => {
 
   it("hides a password passed on the command line", async () => {
     const user = userEvent.setup();
-    render(<Cards />);
+    renderInShell(<Cards />);
     const command = within(row("db", "cmd"));
     expect(command.queryByText(/s3cret/)).toBeNull();
     expect(command.getByText("--requirepass")).toBeInTheDocument();
@@ -89,7 +90,7 @@ describe("ServiceCard secrets", () => {
       const [s] = services(sla);
       return <ServiceCard service={s} mark={clean} links={[]} targets={[]} />;
     };
-    const { rerender } = render(view(withSla("first", "cmd-one")));
+    const { rerender } = renderInShell(view(withSla("first", "cmd-one")));
     await user.click(screen.getByRole("button", { name: "Show POSTGRES_PASSWORD value" }));
     await user.click(screen.getByRole("button", { name: "Show command" }));
     expect(screen.getByText("first")).toBeInTheDocument();
@@ -104,7 +105,7 @@ describe("ServiceCard secrets", () => {
 
   it("copies the real value of a hidden variable", async () => {
     const user = userEvent.setup();
-    render(<Cards />);
+    renderInShell(<Cards />);
     await user.click(screen.getByRole("button", { name: "Copy POSTGRES_PASSWORD value" }));
     expect(await navigator.clipboard.readText()).toBe("ordersecret");
     expect(screen.queryByText("ordersecret")).toBeNull();
@@ -112,7 +113,7 @@ describe("ServiceCard secrets", () => {
 
   it("copies the image, ports, service IP and command", async () => {
     const user = userEvent.setup();
-    render(<Cards />);
+    renderInShell(<Cards />);
     const copied = async (scope: HTMLElement, name: string) => {
       await user.click(within(scope).getByRole("button", { name }));
       return navigator.clipboard.readText();
@@ -154,7 +155,7 @@ describe("questions linked to fields", () => {
 
   it("highlights the row and card a hovered question is about", async () => {
     const user = userEvent.setup();
-    render(<Both />);
+    renderInShell(<Both />);
     expect(card("db").dataset.highlighted).toBe("false");
 
     await user.hover(item("db memory"));
@@ -169,7 +170,7 @@ describe("questions linked to fields", () => {
 
   it("highlights only the card for a whole-service question, and nothing for an unknown one", async () => {
     const user = userEvent.setup();
-    render(<Both />);
+    renderInShell(<Both />);
     await user.hover(item("api version"));
     expect(card("api").dataset.highlighted).toBe("true");
     expect(card("api").querySelector('[data-highlighted="true"]')).toBeNull();
@@ -180,7 +181,7 @@ describe("questions linked to fields", () => {
 
   it("follows keyboard focus", async () => {
     const user = userEvent.setup();
-    render(<Both />);
+    renderInShell(<Both />);
     act(() => within(item("api version")).getByLabelText("Answer to question 2").focus());
     expect(card("api").dataset.highlighted).toBe("true");
     await user.tab();
@@ -189,7 +190,7 @@ describe("questions linked to fields", () => {
 
   it("offers Show only for fields with a card on screen, and scrolls to the row", async () => {
     const user = userEvent.setup();
-    render(<Both />);
+    renderInShell(<Both />);
     expect(within(item("ghost port")).queryByRole("button", { name: /^Show/ })).toBeNull();
     expect(within(item("general")).queryByRole("button", { name: /^Show/ })).toBeNull();
 
@@ -200,7 +201,7 @@ describe("questions linked to fields", () => {
   });
 
   it("hides Show when the visual view isn't there", () => {
-    render(<Both cards={false} />);
+    renderInShell(<Both cards={false} />);
     expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
   });
 });

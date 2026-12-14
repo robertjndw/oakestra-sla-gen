@@ -1,4 +1,3 @@
-**/node_modules
-**/dist
-**/.__mf__temp
-.git
+node_modules
+dist
+.__mf__temp
