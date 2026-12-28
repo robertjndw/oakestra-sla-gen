@@ -195,7 +195,7 @@ export function Composer({ text, onTextChange, inputFile, onInputFileChange, for
               // Only one primary action at a time; with nothing typed, Accept is the next step.
               variant={model.acceptPrimary ? "outline" : "default"}
               disabled={!model.canSend}
-              loading={turnRunning}
+              pending={turnRunning}
             >
               {model.label}
             </Button>

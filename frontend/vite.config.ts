@@ -9,9 +9,9 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    // `name` is the addon name in /ui-addons, the marketplace definition and ADDON_ID; `prefix`
-    // must equal prefix(slagen) in src/addon.css. Vitest reads this file too: the plugin sets
-    // jsdom and the SDK's test setup, so there is no vitest.config.ts.
+    // `name` is the addon name in /ui-addons and the marketplace definition; `prefix` must equal
+    // prefix(slagen) in src/addon.css. Vitest reads this file too: the plugin sets jsdom and the
+    // SDK's test setup, so there is no vitest.config.ts.
     oakestraAddon({ name: "sla-generator", prefix: "slagen", port: 5180 }),
   ],
   resolve: {

@@ -1,3 +1,4 @@
+import { renderInHost } from "@oakestra/dashboard-sdk/testing";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +7,6 @@ import { EditorValidationProvider } from "@/hooks/editor-validation-provider";
 import { SessionContext } from "@/hooks/session-context";
 import { initialState, type SessionApi, type SessionState } from "@/hooks/use-session";
 import { slaText } from "@/lib/sla";
-import { renderInShell } from "@/test/utils";
 import { Workspace } from "./Workspace";
 
 function draftRound(draft: number): DraftRound {
@@ -52,7 +52,7 @@ afterEach(() => {
 describe("Workspace, narrow", () => {
   it("shows one pane at a time and keeps the other mounted", async () => {
     const user = userEvent.setup();
-    renderInShell(workspace(stateWith(1)));
+    renderInHost(workspace(stateWith(1)));
     const sla = screen.getByRole("region", { name: "SLA", hidden: true });
     expect(screen.getByRole("tab", { name: "Conversation" })).toHaveAttribute("aria-selected", "true");
     expect(sla).not.toBeVisible();
@@ -65,7 +65,7 @@ describe("Workspace, narrow", () => {
 
   it("marks a draft that lands while the conversation shows, until the SLA is opened", async () => {
     const user = userEvent.setup();
-    const { rerender } = renderInShell(workspace(stateWith(1)));
+    const { rerender } = renderInHost(workspace(stateWith(1)));
     expect(screen.getByRole("tab", { name: "SLA" })).toBeInTheDocument();
 
     rerender(workspace(stateWith(2)));
@@ -75,7 +75,7 @@ describe("Workspace, narrow", () => {
 
   it("switches to the SLA when a draft is picked in the conversation", async () => {
     const user = userEvent.setup();
-    renderInShell(workspace(stateWith(2)));
+    renderInHost(workspace(stateWith(2)));
     await user.click(screen.getByRole("button", { name: "View draft 1 in the SLA pane" }));
     expect(screen.getByRole("tab", { name: "SLA" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Viewing draft 1")).toBeVisible();

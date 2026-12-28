@@ -1,26 +1,15 @@
-import { createMemoryPreferenceStore, preferenceKey, useAddonClient, type AddonClient } from "@oakestra/dashboard-sdk";
+import { useAddonClient, type AddonClient } from "@oakestra/dashboard-sdk";
 import {
+  createMemoryPreferenceStore,
   createTestHost,
-  renderInHost,
+  preferenceKey,
   TestHostProvider,
   type FakeBackend,
-  type RenderInHostOptions,
 } from "@oakestra/dashboard-sdk/testing";
-import { TooltipProvider } from "@oakestra/ui";
 import { renderHook } from "@testing-library/react";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 import type { PlaygroundActionsProps } from "@/playground/playground-context";
-
-/**
- * renderInHost with the TooltipProvider the shell puts around every page (the test host has none).
- * Rerendering with `rerender` needs the wrapper too, so it comes back wrapped as well.
- */
-export function renderInShell(ui: ReactElement, options?: RenderInHostOptions) {
-  const wrap = (node: ReactElement) => <TooltipProvider delayDuration={0}>{node}</TooltipProvider>;
-  const result = renderInHost(wrap(ui), options);
-  return { ...result, rerender: (next: ReactElement) => result.rerender(wrap(next)) };
-}
 
 /** Renders a toolbar action next to the current path, to see where it navigated. */
 export function InToolbar({ children }: { children: ReactNode }) {

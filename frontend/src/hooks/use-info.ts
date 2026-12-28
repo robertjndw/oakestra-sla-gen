@@ -1,13 +1,13 @@
-import { addonQueryKey } from "@oakestra/dashboard-sdk";
+import { useAddonQueryKey } from "@oakestra/dashboard-sdk";
 import { useQuery } from "@tanstack/react-query";
-import { ADDON_ID } from "virtual:oakestra-addon";
 import { usePlaygroundApi } from "./use-playground-api";
 
 /** Model name the server generates with, or null while loading or when the API is unreachable. */
 export function useModelName(): string | null {
   const api = usePlaygroundApi();
+  const addonKey = useAddonQueryKey();
   const info = useQuery({
-    queryKey: addonQueryKey(ADDON_ID, "info"),
+    queryKey: addonKey("info"),
     queryFn: async () => {
       const { status, body } = await api.fetchInfo();
       return status === 200 && typeof body.model === "string" && body.model ? body.model : null;

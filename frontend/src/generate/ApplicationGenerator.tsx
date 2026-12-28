@@ -90,7 +90,7 @@ export function ApplicationGeneratorPage({ applicationId }: { applicationId: str
     );
   }
   return (
-    <Page title={undefined} fallbackTitle="Generate services" pending={application.status === "pending"}>
+    <Page title={undefined} fallbackTitle="Generate services" loading={application.status === "pending"}>
       <QueryState
         queries={[application, services]}
         errorTitle={ERROR_TITLE}

@@ -3,7 +3,6 @@ import "./addon.css";
 import { defineAddon } from "@oakestra/dashboard-sdk";
 import { WandSparklesIcon } from "lucide-react";
 import { lazy } from "react";
-import { ADDON_ID } from "virtual:oakestra-addon";
 import { GenerateServiceTab } from "./contributions/GenerateServiceTab";
 
 // Everything heavy sits behind these imports. The shell loads this module on every page for the
@@ -12,7 +11,6 @@ const PlaygroundPage = lazy(() => import("./pages/PlaygroundPage"));
 const ApplicationGeneratorPage = lazy(() => import("./pages/ApplicationGeneratorPage"));
 
 export default defineAddon({
-  id: ADDON_ID,
   label: "SLA generator",
   routes: [
     { index: true, Component: PlaygroundPage },

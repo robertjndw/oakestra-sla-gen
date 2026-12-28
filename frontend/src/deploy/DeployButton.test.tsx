@@ -1,6 +1,7 @@
+import { renderInHost } from "@oakestra/dashboard-sdk/testing";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { actionProps, InToolbar, renderInShell } from "@/test/utils";
+import { actionProps, InToolbar } from "@/test/utils";
 import type { Application, SlaV2 } from "../types";
 import { DeployButton } from "./DeployButton";
 
@@ -34,7 +35,7 @@ const withService = (overrides: Record<string, unknown>) => ({
 
 describe("DeployButton", () => {
   it("explains why it is disabled while the SLA is invalid", () => {
-    renderInShell(
+    renderInHost(
       <InToolbar>
         <DeployButton {...actionProps(sla, { validation: { status: "invalid", errors: ["bad"] } })} />
       </InToolbar>,
@@ -45,7 +46,7 @@ describe("DeployButton", () => {
   });
 
   it("is disabled for a unikernel without arch, which the backend can't create", () => {
-    renderInShell(
+    renderInHost(
       <InToolbar>
         <DeployButton {...actionProps(withService({ virtualization: "unikernel" }))} />
       </InToolbar>,
@@ -56,7 +57,7 @@ describe("DeployButton", () => {
   });
 
   it("is disabled for a session without organization", () => {
-    renderInShell(
+    renderInHost(
       <InToolbar>
         <DeployButton {...actionProps(sla)} />
       </InToolbar>,
@@ -70,7 +71,7 @@ describe("DeployButton", () => {
       { _id: "other", application_name: "blog", application_namespace: "default" } as Application,
       { _id: "app-9", application_name: "shop", application_namespace: "default" } as Application,
     ]));
-    const { notify } = renderInShell(
+    const { notify } = renderInHost(
       <InToolbar>
         <DeployButton {...actionProps(sla)} />
       </InToolbar>,
@@ -90,7 +91,7 @@ describe("DeployButton", () => {
 
   it("shows a hint when the name is taken", async () => {
     const conflict = Object.assign(new Error("Application already exists."), { name: "ApiError", status: 409 });
-    renderInShell(
+    renderInHost(
       <InToolbar>
         <DeployButton {...actionProps(sla)} />
       </InToolbar>,
@@ -108,7 +109,7 @@ describe("DeployButton", () => {
     const create = vi.fn((_sla: SlaV2) =>
       Promise.resolve([{ _id: "app-9", application_name: "shop", application_namespace: "default" } as Application]),
     );
-    const { notify } = renderInShell(
+    const { notify } = renderInHost(
       <InToolbar>
         <DeployButton {...actionProps(sla)} />
       </InToolbar>,

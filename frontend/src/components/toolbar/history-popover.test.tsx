@@ -9,7 +9,7 @@ import { playgroundStorageKey } from "@/playground/playground-context";
 import { HistoryPopover } from "./history-popover";
 
 // Without a PlaygroundProvider around it, the popover uses the default playground's keys.
-const historyKey = playgroundStorageKey(null, "anonymous", "page")("history");
+const historyKey = playgroundStorageKey("sla-generator", null, "anonymous", "page")("history");
 const readHistory = () => readStoredHistory(historyKey);
 const writeHistory = (entries: HistoryEntry[]) => writeStoredHistory(entries, historyKey);
 

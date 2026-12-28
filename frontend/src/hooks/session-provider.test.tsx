@@ -28,7 +28,7 @@ interface Probed {
 const probe = () => JSON.parse(screen.getByTestId("probe").textContent) as Probed;
 const click = (name: string) => act(() => screen.getByRole("button", { name }).click());
 
-const storageKey = playgroundStorageKey("org-1", "test-user", "page");
+const storageKey = playgroundStorageKey("test-addon", "org-1", "test-user", "page");
 const SESSION_STORAGE_KEY = storageKey("session");
 
 function renderWith(config: Partial<PlaygroundConfig>, preferences = savedPreferences({})) {

@@ -1,3 +1,4 @@
+import { renderInHost } from "@oakestra/dashboard-sdk/testing";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +9,7 @@ import { SessionContext } from "@/hooks/session-context";
 import { initialState, type SessionApi, type SessionState } from "@/hooks/use-session";
 import type { Sla } from "@/lib/types";
 import { slaText } from "@/lib/sla";
-import { renderInShell, savedPreferences } from "@/test/utils";
+import { savedPreferences } from "@/test/utils";
 import { clearViewedDraft, type DraftRound } from "./draft-view";
 import { OutputPane } from "./output-pane";
 
@@ -74,7 +75,7 @@ function pane(api: SessionApi) {
 }
 
 const renderPane = (api: SessionApi, mode: "visual" | "code" = "visual") =>
-  renderInShell(pane(api), { preferences: savedPreferences({ "output-mode": mode }) });
+  renderInHost(pane(api), { preferences: savedPreferences({ "output-mode": mode }) });
 
 beforeEach(() => {
   // jsdom has no layout, so every element looks off screen and gets scrolled to.
@@ -173,7 +174,7 @@ describe("viewing an older draft", () => {
 
 describe("StatusHead", () => {
   it("renders a plain title without a click handler", () => {
-    renderInShell(<StatusHead status="ok" title="Draft 1" />);
+    renderInHost(<StatusHead status="ok" title="Draft 1" />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

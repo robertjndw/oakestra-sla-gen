@@ -116,6 +116,6 @@ describe("creationErrors", () => {
   });
 
   it("accepts containers and unikernels with an arch", () => {
-    expect(creationErrors([service() as never, unikernel({ arch: ["amd64"] })])).toEqual([]);
+    expect(creationErrors([service(), unikernel({ arch: ["amd64"] })])).toEqual([]);
   });
 });

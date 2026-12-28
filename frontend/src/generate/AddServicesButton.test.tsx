@@ -1,6 +1,7 @@
+import { renderInHost } from "@oakestra/dashboard-sdk/testing";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { actionProps, InToolbar, renderInShell } from "@/test/utils";
+import { actionProps, InToolbar } from "@/test/utils";
 import type { Service, ServiceCreateResult, SlaV2 } from "../types";
 import { AddServicesButton } from "./AddServicesButton";
 import { application, deployedService, slaService } from "./fixtures";
@@ -33,7 +34,7 @@ function renderButton(
   create?: (sla: SlaV2) => Promise<ServiceCreateResult>,
   services: Service[] = [deployedService()],
 ) {
-  return renderInShell(ui(sla, services), { user, api: create ? { services: { create } } : {} });
+  return renderInHost(ui(sla, services), { user, api: create ? { services: { create } } : {} });
 }
 
 describe("AddServicesButton", () => {

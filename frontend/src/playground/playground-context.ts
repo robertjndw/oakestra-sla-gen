@@ -1,5 +1,4 @@
 import { createContext, useContext, type ComponentType } from "react";
-import { ADDON_ID } from "virtual:oakestra-addon";
 import type { ValidationStatus } from "@/hooks/use-validation";
 
 /**
@@ -44,17 +43,24 @@ const SCOPED: ReadonlySet<StorageName> = new Set(["session", "composer"]);
 /**
  * Usernames are only unique within an organization, so the organization id is part of the key:
  * alice of one organization must not see alice of another one's history on a shared browser.
- * The keys are the ones earlier versions of the addon used, so saved history survives.
+ * The keys are the ones earlier versions of the addon used, so saved history survives. `addonId` is
+ * the installed name, from useAddonContext().
  */
-export function playgroundStorageKey(organization: string | null, username: string, scope: PlaygroundScope) {
+export function playgroundStorageKey(
+  addonId: string,
+  organization: string | null,
+  username: string,
+  scope: PlaygroundScope,
+) {
   return (name: StorageName): string => {
-    const key = `oakestra.addon.${ADDON_ID}.${organization ?? "none"}.${username}.${name}`;
+    const key = `oakestra.addon.${addonId}.${organization ?? "none"}.${username}.${name}`;
     return SCOPED.has(name) ? `${key}.${scope}` : key;
   };
 }
 
+// Only used by tests that render a component without a PlaygroundProvider. Every page has one.
 export const PlaygroundContext = createContext<PlaygroundConfig>({
-  storageKey: playgroundStorageKey(null, "anonymous", "page"),
+  storageKey: playgroundStorageKey("sla-generator", null, "anonymous", "page"),
   fixedCustomerId: null,
 });
 

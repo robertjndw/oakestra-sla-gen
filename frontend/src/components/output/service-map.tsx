@@ -77,7 +77,7 @@ export function ServiceMap({ list, links, marks }: Props) {
 
   return (
     <FlowGraph
-      ariaLabel={`Service map: ${plural(list.length, "service")}, ${plural(links.length, "connection")}`}
+      label={`Service map: ${plural(list.length, "service")}, ${plural(links.length, "connection")}`}
       nodes={nodes}
       edges={edges}
       maxHeight={340}

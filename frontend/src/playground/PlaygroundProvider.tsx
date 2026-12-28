@@ -1,4 +1,4 @@
-import { useCurrentUser } from "@oakestra/dashboard-sdk";
+import { useAddonContext, useCurrentUser } from "@oakestra/dashboard-sdk";
 import { useMemo, type ComponentType, type ReactNode } from "react";
 import { EditorValidationProvider } from "@/hooks/editor-validation-provider";
 import { SessionProvider } from "@/hooks/session-provider";
@@ -22,17 +22,18 @@ interface Props {
  * organization is the fixed customer of every session, so the SLA can be deployed as it is.
  */
 export function PlaygroundProvider({ scope, Actions, seed, children }: Props) {
+  const { addonId } = useAddonContext();
   const user = useCurrentUser();
   const username = user?.username ?? "anonymous";
   const organization = user?.organization ?? null;
   const config = useMemo<PlaygroundConfig>(
     () => ({
-      storageKey: playgroundStorageKey(organization, username, scope),
+      storageKey: playgroundStorageKey(addonId, organization, username, scope),
       fixedCustomerId: organization,
       Actions,
       seed,
     }),
-    [organization, username, scope, Actions, seed],
+    [addonId, organization, username, scope, Actions, seed],
   );
 
   // Keyed by user: the session reads its storage only on mount, so if the user arrives after

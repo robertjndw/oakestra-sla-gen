@@ -1,10 +1,10 @@
+import { renderInHost } from "@oakestra/dashboard-sdk/testing";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SessionContext } from "@/hooks/session-context";
 import { initialState, type SessionApi } from "@/hooks/use-session";
 import { PlaygroundContext, playgroundStorageKey } from "@/playground/playground-context";
-import { renderInShell } from "@/test/utils";
 import { SettingsPopover } from "./settings-popover";
 
 function fakeApi(overrides: Partial<SessionApi> = {}): SessionApi {
@@ -29,14 +29,14 @@ function fakeApi(overrides: Partial<SessionApi> = {}): SessionApi {
 }
 
 const playground = (fixedCustomerId: string | null) => ({
-  storageKey: playgroundStorageKey(fixedCustomerId, "alice", "page"),
+  storageKey: playgroundStorageKey("test-addon", fixedCustomerId, "alice", "page"),
   fixedCustomerId,
 });
 
 describe("SettingsPopover", () => {
   it("does not open a help tooltip just because the popover opened", async () => {
     const user = userEvent.setup();
-    renderInShell(
+    renderInHost(
       <SessionContext.Provider value={fakeApi()}>
         <SettingsPopover />
       </SessionContext.Provider>,
@@ -50,7 +50,7 @@ describe("SettingsPopover", () => {
 
   it("hides the customer ID when the playground fixes it", async () => {
     const user = userEvent.setup();
-    renderInShell(
+    renderInHost(
       <PlaygroundContext value={playground("acme")}>
         <SessionContext.Provider value={fakeApi()}>
           <SettingsPopover />
@@ -65,7 +65,7 @@ describe("SettingsPopover", () => {
   it("clamps the attempts when the field loses focus", async () => {
     const user = userEvent.setup();
     const setSettings = vi.fn();
-    renderInShell(
+    renderInHost(
       <SessionContext.Provider value={fakeApi({ setSettings })}>
         <SettingsPopover />
       </SessionContext.Provider>,
